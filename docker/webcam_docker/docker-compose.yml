@@ -1,0 +1,16 @@
+services:
+  webcam-stream:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: camhub/webcam-stream:latest
+    # privileged gives the container access to all host /dev/video* nodes without
+    # having to enumerate them — and avoids compose failing when the device path
+    # does not exist at startup time.
+    privileged: true
+    ports:
+      - "${STREAM_PORT:-8080}:${STREAM_PORT:-8080}"
+    environment:
+      CAMERA_DEVICE: ${CAMERA_DEVICE:-/dev/video0}
+      STREAM_PORT: ${STREAM_PORT:-8080}
+    restart: unless-stopped

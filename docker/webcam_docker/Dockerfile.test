@@ -1,0 +1,14 @@
+# Lightweight test image for integration tests.
+# Streams synthetic frames over WebSocket — no real camera required.
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir websockets==12.0
+
+WORKDIR /app
+COPY test_stream_server.py stream_server.py
+
+ENV STREAM_PORT=8080
+
+EXPOSE 8080
+
+CMD ["python3", "stream_server.py"]
