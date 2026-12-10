@@ -43,8 +43,17 @@ pub enum Action {
 #[derive(Debug, Deserialize)]
 pub struct DockerRun {
     pub image: String,
+    /// Host device paths to expose, "/dev/x" or "/dev/x:/dev/y" (host:container).
     #[serde(default)]
-    pub args: Vec<String>,
+    pub devices: Vec<String>,
+    /// Published ports, "host:container" with optional "/udp" suffix.
+    #[serde(default)]
+    pub ports: Vec<String>,
+    #[serde(default)]
+    pub privileged: bool,
+    /// Overrides the image's default command.
+    #[serde(default)]
+    pub command: Vec<String>,
     #[serde(default)]
     pub env: HashMap<String, String>,
 }

@@ -2,7 +2,8 @@ use anyhow::{bail, Context, Result};
 use std::collections::HashMap;
 use tokio::process::Command;
 
-use crate::config::{Action, CameraEntry};
+use crate::config::{Action, CameraEntry, DockerRun};
+use crate::docker::Engine;
 use crate::device::DeviceInfo;
 
 /// Something we started and must tear down when the camera goes away.
@@ -18,6 +19,7 @@ enum Teardown {
 
 pub struct Runner {
     dry_run: bool,
+    engine: Engine,
     /// physical device syspath -> running instance
     active: HashMap<String, Instance>,
     /// device node syspath -> physical device syspath (learned at plug-in,
@@ -48,8 +50,8 @@ fn short_hash(s: &str) -> String {
 }
 
 impl Runner {
-    pub fn new(dry_run: bool) -> Self {
-        Runner { dry_run, active: HashMap::new(), nodes: HashMap::new() }
+    pub fn new(dry_run: bool) -> Result<Self> {
+        Ok(Runner { dry_run, engine: Engine::connect()?, active: HashMap::new(), nodes: HashMap::new() })
     }
 
     async fn exec(&self, cmd: &mut Command) -> Result<()> {
@@ -76,16 +78,18 @@ impl Runner {
 
         let teardown = match &entry.action {
             Action::Docker(d) => {
-                let mut cmd = Command::new("docker");
-                cmd.args(["run", "-d", "--rm", "--name", &unique]);
-                for (k, v) in &d.env {
-                    cmd.arg("-e").arg(format!("{k}={}", expand(v, entry, dev)));
+                let run = DockerRun {
+                    image: d.image.clone(),
+                    devices: d.devices.iter().map(|v| expand(v, entry, dev)).collect(),
+                    ports: d.ports.clone(),
+                    privileged: d.privileged,
+                    command: d.command.iter().map(|v| expand(v, entry, dev)).collect(),
+                    env: d.env.iter().map(|(k, v)| (k.clone(), expand(v, entry, dev))).collect(),
+                };
+                println!("  start container {unique} ({run:?})");
+                if !self.dry_run {
+                    self.engine.start(&unique, &run).await?;
                 }
-                for a in &d.args {
-                    cmd.arg(expand(a, entry, dev));
-                }
-                cmd.arg(&d.image);
-                self.exec(&mut cmd).await?;
                 Teardown::Container(unique)
             }
             Action::Compose(c) => {
@@ -114,7 +118,8 @@ impl Runner {
         println!("stopping {}", inst.name);
         match inst.kind {
             Teardown::Container(name) => {
-                self.exec(Command::new("docker").args(["rm", "-f", &name])).await
+                println!("  remove container {name}");
+                if self.dry_run { Ok(()) } else { self.engine.remove(&name).await }
             }
             Teardown::Compose { project, file } => {
                 self.exec(

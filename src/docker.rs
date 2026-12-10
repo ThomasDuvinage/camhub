@@ -1,0 +1,127 @@
+//! Talks to the Docker Engine API (through the `bollard` crate) for `docker:` rules.
+use anyhow::{Context, Result, bail};
+use bollard::{
+    Docker,
+    errors::Error as BollardError,
+    models::{ContainerCreateBody, DeviceMapping, HostConfig, PortBinding},
+    query_parameters::{CreateContainerOptionsBuilder, CreateImageOptionsBuilder, RemoveContainerOptionsBuilder},
+};
+use futures_util::TryStreamExt;
+use std::collections::HashMap;
+
+use crate::config::DockerRun;
+
+pub struct Engine {
+    docker: Docker,
+}
+
+/// "8080:80" or "8080:80/udp" -> ("80/udp", "8080")
+fn parse_port(spec: &str) -> Result<(String, String)> {
+    let (ports, proto) = spec.split_once('/').unwrap_or((spec, "tcp"));
+    let (host, container) = ports
+        .split_once(':')
+        .with_context(|| format!("port '{spec}' must look like HOST:CONTAINER"))?;
+    Ok((format!("{container}/{proto}"), host.to_string()))
+}
+
+/// "/dev/video0" or "/dev/video0:/dev/cam" -> DeviceMapping
+fn parse_device(spec: &str) -> DeviceMapping {
+    let (host, container) = spec.split_once(':').unwrap_or((spec, spec));
+    DeviceMapping {
+        path_on_host: Some(host.to_string()),
+        path_in_container: Some(container.to_string()),
+        cgroup_permissions: Some("rwm".to_string()),
+    }
+}
+
+/// Translate our config into the API's create-container body.
+fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
+    let mut exposed = Vec::new();
+    let mut bindings = HashMap::new();
+    for p in &run.ports {
+        let (container, host) = parse_port(p)?;
+        exposed.push(container.clone());
+        bindings.insert(
+            container,
+            Some(vec![PortBinding { host_ip: None, host_port: Some(host) }]),
+        );
+    }
+    Ok(ContainerCreateBody {
+        image: Some(run.image.clone()),
+        env: Some(run.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
+        cmd: if run.command.is_empty() { None } else { Some(run.command.clone()) },
+        exposed_ports: Some(exposed),
+        host_config: Some(HostConfig {
+            devices: Some(run.devices.iter().map(|d| parse_device(d)).collect()),
+            port_bindings: Some(bindings),
+            privileged: Some(run.privileged),
+            auto_remove: Some(true),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+}
+
+fn is_not_found(e: &BollardError) -> bool {
+    matches!(e, BollardError::DockerResponseServerError { status_code: 404, .. })
+}
+
+impl Engine {
+    pub fn connect() -> Result<Engine> {
+        // Honors DOCKER_HOST, defaults to /var/run/docker.sock. Connects lazily.
+        let docker = Docker::connect_with_local_defaults().context("cannot set up Docker client")?;
+        Ok(Engine { docker })
+    }
+
+    async fn ensure_image(&self, image: &str) -> Result<()> {
+        if self.docker.inspect_image(image, None::<bollard::query_parameters::InspectImageOptions>).await.is_ok() {
+            return Ok(());
+        }
+        println!("  pulling {image}");
+        let opts = CreateImageOptionsBuilder::new().from_image(image).build();
+        self.docker
+            .create_image(Some(opts), None, None)
+            .try_collect::<Vec<_>>()
+            .await
+            .with_context(|| format!("cannot pull image {image}"))?;
+        Ok(())
+    }
+
+    pub async fn start(&self, name: &str, run: &DockerRun) -> Result<()> {
+        if run.image.is_empty() {
+            bail!("docker rule has an empty image");
+        }
+        self.ensure_image(&run.image).await?;
+        // A leftover container from a crashed run would make the name clash.
+        self.remove(name).await?;
+
+        let opts = CreateContainerOptionsBuilder::new().name(name).build();
+        self.docker.create_container(Some(opts), build_body(run)?).await.context("create container")?;
+        self.docker.start_container(name, None).await.context("start container")?;
+        Ok(())
+    }
+
+    /// Force-remove; a missing container is not an error.
+    pub async fn remove(&self, name: &str) -> Result<()> {
+        let opts = RemoveContainerOptionsBuilder::new().force(true).build();
+        match self.docker.remove_container(name, Some(opts)).await {
+            Err(e) if !is_not_found(&e) => Err(e).context("remove container"),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ports_and_devices() {
+        assert_eq!(parse_port("8080:80").unwrap(), ("80/tcp".into(), "8080".into()));
+        assert_eq!(parse_port("53:53/udp").unwrap(), ("53/udp".into(), "53".into()));
+        assert!(parse_port("8080").is_err());
+        let d = parse_device("/dev/video0:/dev/cam");
+        assert_eq!(d.path_in_container.as_deref(), Some("/dev/cam"));
+        assert_eq!(parse_device("/dev/x").path_on_host.as_deref(), Some("/dev/x"));
+    }
+}

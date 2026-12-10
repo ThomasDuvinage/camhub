@@ -1,5 +1,6 @@
 mod config;
 mod device;
+mod docker;
 mod monitor;
 mod runner;
 
@@ -54,7 +55,7 @@ async fn main() -> Result<()> {
 
 async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
     let cfg = Config::load(&config_path)?;
-    let mut runner = Runner::new(dry_run);
+    let mut runner = Runner::new(dry_run)?;
 
     // udev is polled on a dedicated thread and feeds events into a channel.
     let stop = Arc::new(AtomicBool::new(false));
