@@ -44,7 +44,7 @@ cameras:
     docker:                     # action 1: docker run
       image: camhub/realsense:latest
       devices: ["{devnode}"]    # host[:container] device paths
-      ports: ["8080:8080"]      # host:container[/udp]
+      ports: ["{port}:8080"]    # host:container[/udp]
       privileged: true
       command: []               # optional, overrides the image's command
       env:
@@ -56,13 +56,14 @@ cameras:
       file: ../docker/webcam_docker/docker-compose.yml   # relative to this config file
       env:
         CAMERA_DEVICE: "{devnode}"
+        STREAM_PORT: "{port}"
 ```
 
 Rules are checked in order and the first match wins, so put specific rules before wildcard ones.
 
 ### Placeholders
 
-These can be used in `devices`, `command` and `env` values:
+These can be used in `devices`, `ports`, `command` and `env` values:
 
 | Placeholder    | Value                                              |
 | -------------- | -------------------------------------------------- |
@@ -71,6 +72,7 @@ These can be used in `devices`, `command` and `env` values:
 | `{product_id}` | USB product ID                                     |
 | `{serial}`     | Serial number, empty if the device has none        |
 | `{name}`       | The rule name                                      |
+| `{port}`       | A free host TCP port for this camera, starting at 8080 (released on unplug) |
 
 For `compose` rules, `env` is set as environment variables on the `docker compose` process, so reference them in the compose file as `${CAMERA_DEVICE}`.
 
