@@ -1,5 +1,5 @@
 use anyhow::{bail, Context, Result};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tokio::process::Command;
 
 use crate::config::{Action, CameraEntry, DockerRun};
@@ -25,6 +25,9 @@ pub struct Runner {
     /// device node syspath -> physical device syspath (learned at plug-in,
     /// because the USB parent may already be gone at unplug time)
     nodes: HashMap<String, String>,
+    /// Physical devices already taken by a rule, even if starting it failed.
+    /// Stops e.g. a RealSense's video nodes from matching a generic webcam rule.
+    claimed: HashSet<String>,
 }
 
 fn expand(s: &str, entry: &CameraEntry, dev: &DeviceInfo) -> String {
@@ -51,7 +54,7 @@ fn short_hash(s: &str) -> String {
 
 impl Runner {
     pub fn new(dry_run: bool) -> Result<Self> {
-        Ok(Runner { dry_run, engine: Engine::connect()?, active: HashMap::new(), nodes: HashMap::new() })
+        Ok(Runner { dry_run, engine: Engine::connect()?, active: HashMap::new(), nodes: HashMap::new(), claimed: HashSet::new() })
     }
 
     async fn exec(&self, cmd: &mut Command) -> Result<()> {
@@ -68,8 +71,8 @@ impl Runner {
 
     pub async fn start(&mut self, entry: &CameraEntry, dev: &DeviceInfo) -> Result<()> {
         self.nodes.insert(dev.syspath.clone(), dev.physical.clone());
-        if self.active.contains_key(&dev.physical) {
-            return Ok(()); // another node of the same camera already started it
+        if !self.claimed.insert(dev.physical.clone()) {
+            return Ok(()); // this camera is already handled by an earlier event/rule
         }
         // Unique per physical device: prefer serial, else the kernel path.
         let id = if dev.serial.is_empty() { short_hash(&dev.physical) } else { sanitize(&dev.serial) };
@@ -98,8 +101,13 @@ impl Runner {
                 for (k, v) in &c.env {
                     cmd.env(k, expand(v, entry, dev));
                 }
-                self.exec(&mut cmd).await?;
-                Teardown::Compose { project: unique, file: c.file.clone() }
+                let teardown = Teardown::Compose { project: unique, file: c.file.clone() };
+                if let Err(e) = self.exec(&mut cmd).await {
+                    // Don't leave a half-created project behind.
+                    let _ = self.teardown(teardown).await;
+                    return Err(e);
+                }
+                teardown
             }
         };
         self.active.insert(dev.physical.clone(), Instance { name: entry.name.clone(), kind: teardown });
@@ -114,9 +122,14 @@ impl Runner {
 
     async fn stop_physical(&mut self, physical: &str) -> Result<()> {
         self.nodes.retain(|_, p| p != physical);
+        self.claimed.remove(physical);
         let Some(inst) = self.active.remove(physical) else { return Ok(()) };
         println!("stopping {}", inst.name);
-        match inst.kind {
+        self.teardown(inst.kind).await
+    }
+
+    async fn teardown(&self, kind: Teardown) -> Result<()> {
+        match kind {
             Teardown::Container(name) => {
                 println!("  remove container {name}");
                 if self.dry_run { Ok(()) } else { self.engine.remove(&name).await }
