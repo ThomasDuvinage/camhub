@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
-use std::{collections::HashMap, process::Command};
+use std::collections::HashMap;
+use tokio::process::Command;
 
 use crate::config::{Action, CameraEntry};
 use crate::device::DeviceInfo;
@@ -51,19 +52,19 @@ impl Runner {
         Runner { dry_run, active: HashMap::new(), nodes: HashMap::new() }
     }
 
-    fn exec(&self, cmd: &mut Command) -> Result<()> {
+    async fn exec(&self, cmd: &mut Command) -> Result<()> {
         println!("  $ {cmd:?}");
         if self.dry_run {
             return Ok(());
         }
-        let status = cmd.status().context("failed to run docker (is it installed?)")?;
+        let status = cmd.status().await.context("failed to run docker (is it installed?)")?;
         if !status.success() {
             bail!("command exited with {status}");
         }
         Ok(())
     }
 
-    pub fn start(&mut self, entry: &CameraEntry, dev: &DeviceInfo) -> Result<()> {
+    pub async fn start(&mut self, entry: &CameraEntry, dev: &DeviceInfo) -> Result<()> {
         self.nodes.insert(dev.syspath.clone(), dev.physical.clone());
         if self.active.contains_key(&dev.physical) {
             return Ok(()); // another node of the same camera already started it
@@ -84,7 +85,7 @@ impl Runner {
                     cmd.arg(expand(a, entry, dev));
                 }
                 cmd.arg(&d.image);
-                self.exec(&mut cmd)?;
+                self.exec(&mut cmd).await?;
                 Teardown::Container(unique)
             }
             Action::Compose(c) => {
@@ -93,7 +94,7 @@ impl Runner {
                 for (k, v) in &c.env {
                     cmd.env(k, expand(v, entry, dev));
                 }
-                self.exec(&mut cmd)?;
+                self.exec(&mut cmd).await?;
                 Teardown::Compose { project: unique, file: c.file.clone() }
             }
         };
@@ -102,32 +103,35 @@ impl Runner {
     }
 
     /// A device node disappeared; stop the camera's container (if any).
-    pub fn stop(&mut self, node_syspath: &str) -> Result<()> {
+    pub async fn stop(&mut self, node_syspath: &str) -> Result<()> {
         let Some(physical) = self.nodes.remove(node_syspath) else { return Ok(()) };
-        self.stop_physical(&physical)
+        self.stop_physical(&physical).await
     }
 
-    fn stop_physical(&mut self, physical: &str) -> Result<()> {
+    async fn stop_physical(&mut self, physical: &str) -> Result<()> {
         self.nodes.retain(|_, p| p != physical);
         let Some(inst) = self.active.remove(physical) else { return Ok(()) };
         println!("stopping {}", inst.name);
         match inst.kind {
             Teardown::Container(name) => {
-                self.exec(Command::new("docker").args(["rm", "-f", &name]))
+                self.exec(Command::new("docker").args(["rm", "-f", &name])).await
             }
-            Teardown::Compose { project, file } => self.exec(
-                Command::new("docker")
-                    .args(["compose", "-p", &project, "-f"])
-                    .arg(file)
-                    .arg("down"),
-            ),
+            Teardown::Compose { project, file } => {
+                self.exec(
+                    Command::new("docker")
+                        .args(["compose", "-p", &project, "-f"])
+                        .arg(file)
+                        .arg("down"),
+                )
+                .await
+            }
         }
     }
 
-    pub fn stop_all(&mut self) {
+    pub async fn stop_all(&mut self) {
         let keys: Vec<String> = self.active.keys().cloned().collect();
         for k in keys {
-            if let Err(e) = self.stop_physical(&k) {
+            if let Err(e) = self.stop_physical(&k).await {
                 eprintln!("error: {e:#}");
             }
         }

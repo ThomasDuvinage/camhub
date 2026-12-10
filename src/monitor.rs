@@ -3,6 +3,7 @@ use std::{
     os::fd::AsRawFd,
     sync::atomic::{AtomicBool, Ordering},
 };
+use tokio::sync::mpsc::UnboundedSender;
 use udev::{EventType, MonitorBuilder};
 
 use crate::device::DeviceInfo;
@@ -23,8 +24,12 @@ pub fn enumerate() -> Result<Vec<DeviceInfo>> {
         .collect())
 }
 
-/// Blocks, calling `on_event` for every camera plug/unplug until `stop` is set.
-pub fn watch(stop: &AtomicBool, mut on_event: impl FnMut(Event)) -> Result<()> {
+/// Blocks, sending every camera plug/unplug to `tx` until `stop` is set.
+/// Meant to run on its own thread (udev's socket is polled, not async).
+pub fn watch(stop: &AtomicBool, tx: UnboundedSender<Event>) -> Result<()> {
+    let on_event = |ev: Event| {
+        let _ = tx.send(ev); // receiver gone = shutting down
+    };
     // Create the monitor *before* the initial scan so no event is missed.
     let socket = MonitorBuilder::new()?
         .match_subsystem_devtype("usb", "usb_device")?

@@ -35,7 +35,8 @@ enum Command {
     List,
 }
 
-fn main() -> Result<()> {
+#[tokio::main]
+async fn main() -> Result<()> {
     match Cli::parse().command {
         Command::List => {
             for d in monitor::enumerate()? {
@@ -47,40 +48,55 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Run { config, dry_run } => run(config, dry_run),
+        Command::Run { config, dry_run } => run(config, dry_run).await,
     }
 }
 
-fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
+async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
     let cfg = Config::load(&config_path)?;
     let mut runner = Runner::new(dry_run);
 
+    // udev is polled on a dedicated thread and feeds events into a channel.
     let stop = Arc::new(AtomicBool::new(false));
-    {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let watcher = {
         let stop = stop.clone();
-        ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst))?;
-    }
+        std::thread::spawn(move || monitor::watch(&stop, tx))
+    };
 
     println!("watching cameras ({} rules), Ctrl-C to quit", cfg.cameras.len());
-    let result = monitor::watch(&stop, |ev| match ev {
+    loop {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => break,
+            ev = rx.recv() => match ev {
+                Some(ev) => handle(&cfg, &mut runner, ev).await,
+                None => break, // watcher thread ended (error)
+            },
+        }
+    }
+
+    println!("shutting down");
+    stop.store(true, Ordering::SeqCst);
+    runner.stop_all().await;
+    watcher.join().expect("watcher thread panicked")
+}
+
+async fn handle(cfg: &Config, runner: &mut Runner, ev: Event) {
+    match ev {
         Event::Added(dev) => {
             println!("+ {} {}:{} {}", dev.connection_type, dev.vendor_id, dev.product_id, dev.serial);
             if let Some(entry) = cfg.find(&dev) {
                 println!("  matched '{}'", entry.name);
-                if let Err(e) = runner.start(entry, &dev) {
+                if let Err(e) = runner.start(entry, &dev).await {
                     eprintln!("  error: {e:#}");
                 }
             }
         }
         Event::Removed(dev) => {
             println!("- {} {}:{} {}", dev.connection_type, dev.vendor_id, dev.product_id, dev.serial);
-            if let Err(e) = runner.stop(&dev.syspath) {
+            if let Err(e) = runner.stop(&dev.syspath).await {
                 eprintln!("  error: {e:#}");
             }
         }
-    });
-
-    println!("shutting down");
-    runner.stop_all();
-    result
+    }
 }
