@@ -1,0 +1,29 @@
+# Camera supervisor configuration.
+# Each entry: a matcher (which device?) + an action (which container to run).
+# On plug-in the container is started, on unplug it is stopped and removed.
+#
+# Placeholders usable in docker `args`/`env` values and compose `env`:
+#   {devnode} {vendor_id} {product_id} {serial} {name}
+
+cameras:
+  - name: realsense_d415
+    match:
+      connection_type: usb      # usb | v4l2
+      vendor_id: "8086"
+      product_id: "0ad3"
+      # serial: "1234"          # optional, restrict to one physical camera
+    docker:
+      image: camhub/realsense:latest
+      args: ["--device={devnode}", "--privileged", "-p", "8080:8080"]
+      env:
+        CAMERA_SERIAL: "{serial}"
+
+  - name: webcam
+    match:
+      connection_type: v4l2
+      vendor_id: "*"
+      product_id: "*"
+    compose:
+      file: ../docker/webcam_docker/docker-compose.yml
+      env:
+        CAMERA_DEVICE: "{devnode}"
