@@ -6,8 +6,8 @@ A small Rust daemon that watches for cameras being plugged in or out and starts 
 
 1. It listens for udev events on the `usb` (USB devices) and `video4linux` (V4L2 capture nodes) subsystems. Cameras already connected at startup are picked up by an initial scan.
 2. For each event it looks for the first rule in the config that matches the device.
-3. Plug-in: it runs `docker run -d` or `docker compose up -d`.
-   Unplug: it runs `docker rm -f` or `docker compose down`.
+3. Plug-in: it creates and starts a container through the Docker Engine API (`docker:` rules, pulling the image if missing), or runs `docker compose up -d` (`compose:` rules).
+   Unplug: it force-removes the container, or runs `docker compose down`.
 4. On Ctrl-C it stops everything it started.
 
 Each container or compose project is named `camhub-<rule name>-<serial or short hash>`, so several identical cameras get separate containers.
@@ -16,7 +16,7 @@ Each container or compose project is named `camhub-<rule name>-<serial or short 
 
 - Linux with udev and `libudev-dev` (`pkg-config --modversion libudev` should work)
 - Rust (edition 2024, a recent stable toolchain)
-- Docker, with the `docker compose` plugin if you use compose rules
+- Docker (the daemon socket, or `DOCKER_HOST`), plus the `docker compose` plugin if you use compose rules
 
 ## Usage
 
@@ -43,7 +43,10 @@ cameras:
       serial: "1234"            # optional
     docker:                     # action 1: docker run
       image: camhub/realsense:latest
-      args: ["--device={devnode}", "-p", "8080:8080"]
+      devices: ["{devnode}"]    # host[:container] device paths
+      ports: ["8080:8080"]      # host:container[/udp]
+      privileged: true
+      command: []               # optional, overrides the image's command
       env:
         CAMERA_SERIAL: "{serial}"
 
@@ -59,7 +62,7 @@ Rules are checked in order and the first match wins, so put specific rules befor
 
 ### Placeholders
 
-These can be used in `args` and `env` values:
+These can be used in `devices`, `command` and `env` values:
 
 | Placeholder    | Value                                              |
 | -------------- | -------------------------------------------------- |
@@ -79,11 +82,12 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 | `src/config.rs`  | YAML model, matching rules, tests                  |
 | `src/device.rs`  | udev device to `DeviceInfo`                        |
 | `src/monitor.rs` | initial scan and the udev event loop               |
+| `src/docker.rs`  | Docker Engine API calls (bollard) for `docker:` rules |
 | `src/runner.rs`  | starts and stops containers, tracks what is running |
 
 ## Known limitations
 
-- A webcam that exposes several capture nodes (for example `/dev/video0` and `/dev/video2`) starts one container per node.
 - Linux only, since it relies on udev.
-- Docker is driven through the `docker` CLI, not the Docker API.
+- `compose:` rules still shell out to `docker compose`, because Compose is not part of the Docker Engine API.
+- One container per physical USB device, even if it exposes several video nodes; `{devnode}` is the first node seen.
 - Running containers are tracked in memory only. If the supervisor is killed with SIGKILL, its containers keep running.
