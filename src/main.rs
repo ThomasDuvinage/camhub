@@ -46,6 +46,7 @@ async fn main() -> Result<()> {
                     d.connection_type, d.vendor_id, d.product_id, d.serial,
                     d.devnode.as_deref().unwrap_or("-")
                 );
+                println!("      physical={}", d.physical);
             }
             Ok(())
         }

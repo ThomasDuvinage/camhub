@@ -47,12 +47,18 @@ impl DeviceInfo {
             .unwrap_or_default();
 
         let syspath = dev.syspath().to_string_lossy().into_owned();
-        let physical = dev
-            .parent_with_subsystem_devtype("usb", "usb_device")
-            .ok()
-            .flatten()
-            .map(|p| p.syspath().to_string_lossy().into_owned())
-            .unwrap_or_else(|| syspath.clone());
+        // A USB device is its own physical device. A V4L2 node belongs to the
+        // nearest USB device above it (note: the lookup returns the *parent*,
+        // so it must not be used for the USB device itself).
+        let physical = if connection_type == "usb" {
+            syspath.clone()
+        } else {
+            dev.parent_with_subsystem_devtype("usb", "usb_device")
+                .ok()
+                .flatten()
+                .map(|p| p.syspath().to_string_lossy().into_owned())
+                .unwrap_or_else(|| syspath.clone())
+        };
 
         Some(DeviceInfo {
             syspath,
