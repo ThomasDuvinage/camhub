@@ -28,14 +28,32 @@ pub struct Runner {
     /// Physical devices already taken by a rule, even if starting it failed.
     /// Stops e.g. a RealSense's video nodes from matching a generic webcam rule.
     claimed: HashSet<String>,
+    /// physical device syspath -> host port handed out for `{port}`
+    ports: HashMap<String, u16>,
 }
 
-fn expand(s: &str, entry: &CameraEntry, dev: &DeviceInfo) -> String {
-    s.replace("{devnode}", dev.devnode.as_deref().unwrap_or(""))
+const FIRST_PORT: u16 = 8080;
+const LAST_PORT: u16 = 8999;
+
+fn expand(s: &str, entry: &CameraEntry, dev: &DeviceInfo, port: Option<u16>) -> String {
+    let port = port.map(|p| p.to_string()).unwrap_or_default();
+    s.replace("{port}", &port)
+        .replace("{devnode}", dev.devnode.as_deref().unwrap_or(""))
         .replace("{vendor_id}", &dev.vendor_id)
         .replace("{product_id}", &dev.product_id)
         .replace("{serial}", &dev.serial)
         .replace("{name}", &entry.name)
+}
+
+/// Does any templated field of the rule mention `{port}`?
+fn uses_port(entry: &CameraEntry) -> bool {
+    let has = |s: &String| s.contains("{port}");
+    match &entry.action {
+        Action::Docker(d) => {
+            d.devices.iter().any(has) || d.ports.iter().any(has) || d.command.iter().any(has) || d.env.values().any(has)
+        }
+        Action::Compose(c) => c.env.values().any(has),
+    }
 }
 
 /// Docker names allow only [a-zA-Z0-9_.-].
@@ -54,7 +72,17 @@ fn short_hash(s: &str) -> String {
 
 impl Runner {
     pub fn new(dry_run: bool) -> Result<Self> {
-        Ok(Runner { dry_run, engine: Engine::connect()?, active: HashMap::new(), nodes: HashMap::new(), claimed: HashSet::new() })
+        Ok(Runner { dry_run, engine: Engine::connect()?, active: HashMap::new(), nodes: HashMap::new(), claimed: HashSet::new(), ports: HashMap::new() })
+    }
+
+    /// First host port in range that we haven't handed out and that is free.
+    fn alloc_port(&mut self, physical: &str) -> Result<u16> {
+        let taken: HashSet<u16> = self.ports.values().copied().collect();
+        let port = (FIRST_PORT..=LAST_PORT)
+            .find(|p| !taken.contains(p) && std::net::TcpListener::bind(("0.0.0.0", *p)).is_ok())
+            .with_context(|| format!("no free host port in {FIRST_PORT}-{LAST_PORT}"))?;
+        self.ports.insert(physical.to_string(), port);
+        Ok(port)
     }
 
     async fn exec(&self, cmd: &mut Command) -> Result<()> {
@@ -79,15 +107,36 @@ impl Runner {
         // Lowercase: compose project names must be.
         let unique = format!("camhub-{}-{}", sanitize(&entry.name), id).to_lowercase();
 
+        let port = if uses_port(entry) {
+            match self.alloc_port(&dev.physical) {
+                Ok(p) => {
+                    println!("  host port {p}");
+                    Some(p)
+                }
+                Err(e) => return Err(e),
+            }
+        } else {
+            None
+        };
+
+        let result = self.launch(entry, dev, &unique, port).await;
+        if result.is_err() {
+            self.ports.remove(&dev.physical); // give the port back
+        }
+        result
+    }
+
+    async fn launch(&mut self, entry: &CameraEntry, dev: &DeviceInfo, unique: &str, port: Option<u16>) -> Result<()> {
+        let unique = unique.to_string();
         let teardown = match &entry.action {
             Action::Docker(d) => {
                 let run = DockerRun {
                     image: d.image.clone(),
-                    devices: d.devices.iter().map(|v| expand(v, entry, dev)).collect(),
-                    ports: d.ports.clone(),
+                    devices: d.devices.iter().map(|v| expand(v, entry, dev, port)).collect(),
+                    ports: d.ports.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     privileged: d.privileged,
-                    command: d.command.iter().map(|v| expand(v, entry, dev)).collect(),
-                    env: d.env.iter().map(|(k, v)| (k.clone(), expand(v, entry, dev))).collect(),
+                    command: d.command.iter().map(|v| expand(v, entry, dev, port)).collect(),
+                    env: d.env.iter().map(|(k, v)| (k.clone(), expand(v, entry, dev, port))).collect(),
                 };
                 println!("  start container {unique} ({run:?})");
                 if !self.dry_run {
@@ -99,7 +148,7 @@ impl Runner {
                 let mut cmd = Command::new("docker");
                 cmd.args(["compose", "-p", &unique, "-f"]).arg(&c.file).args(["up", "-d"]);
                 for (k, v) in &c.env {
-                    cmd.env(k, expand(v, entry, dev));
+                    cmd.env(k, expand(v, entry, dev, port));
                 }
                 let teardown = Teardown::Compose { project: unique, file: c.file.clone() };
                 if let Err(e) = self.exec(&mut cmd).await {
@@ -123,6 +172,7 @@ impl Runner {
     async fn stop_physical(&mut self, physical: &str) -> Result<()> {
         self.nodes.retain(|_, p| p != physical);
         self.claimed.remove(physical);
+        self.ports.remove(physical);
         let Some(inst) = self.active.remove(physical) else { return Ok(()) };
         println!("stopping {}", inst.name);
         self.teardown(inst.kind).await
@@ -153,5 +203,29 @@ impl Runner {
                 eprintln!("error: {e:#}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expand_placeholders() {
+        let entry = crate::config::Config::load(std::path::Path::new("config/cameras.yaml"))
+            .unwrap()
+            .cameras
+            .remove(0);
+        let dev = DeviceInfo {
+            syspath: "/s".into(),
+            physical: "/s".into(),
+            devnode: Some("/dev/x".into()),
+            connection_type: "usb".into(),
+            vendor_id: "8086".into(),
+            product_id: "0ad3".into(),
+            serial: "42".into(),
+        };
+        assert_eq!(expand("{port}:80 {devnode} {serial}", &entry, &dev, Some(8081)), "8081:80 /dev/x 42");
+        assert_eq!(expand("{port}", &entry, &dev, None), "");
     }
 }

@@ -3,7 +3,7 @@
 # On plug-in the container is started, on unplug it is stopped and removed.
 #
 # Placeholders usable in docker `devices`/`env` values and compose `env`:
-#   {devnode} {vendor_id} {product_id} {serial} {name}
+#   {devnode} {vendor_id} {product_id} {serial} {name} {port}
 
 cameras:
   - name: realsense_d415
@@ -16,7 +16,7 @@ cameras:
       image: camhub/realsense:latest
       devices: ["{devnode}"]
       privileged: true
-      ports: ["8080:8080"]
+      ports: ["{port}:8080"]    # {port} = first free host port from 8080
       env:
         CAMERA_SERIAL: "{serial}"
 
@@ -29,3 +29,4 @@ cameras:
       file: ../docker/webcam_docker/docker-compose.yml
       env:
         CAMERA_DEVICE: "{devnode}"
+        STREAM_PORT: "{port}"       # one free port per camera, so several webcams can run
