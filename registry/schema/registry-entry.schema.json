@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ThomasDuvinage/camhub-rust/schema/registry-entry.schema.json",
+  "title": "CamHub registry entry",
+  "description": "One file per camera in registry/plugins/<name>.yaml. The camera container lives in its author's repository.",
+  "type": "object",
+  "required": [
+    "name",
+    "description",
+    "author",
+    "repository",
+    "ref",
+    "image"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,63}$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1
+    },
+    "license": {
+      "type": "string"
+    },
+    "hardware": {
+      "description": "Cameras or devices the plugin supports, for the catalog.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "repository": {
+      "description": "Plugin repository, https://github.com/<owner>/<repo>.",
+      "type": "string",
+      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "ref": {
+      "description": "Release tag. It must match the manifest's version.",
+      "type": "string",
+      "pattern": "^v?\\d+\\.\\d+\\.\\d+$"
+    },
+    "manifest_path": {
+      "description": "Manifest location inside the repository.",
+      "type": "string",
+      "default": "manifest.yaml",
+      "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_-][A-Za-z0-9_./-]*$"
+    },
+    "image": {
+      "description": "Image pinned by digest, e.g. ghcr.io/me/cam@sha256:<64 hex>.",
+      "type": "string",
+      "pattern": "^[^@\\s]+@sha256:[0-9a-f]{64}$"
+    }
+  }
+}
