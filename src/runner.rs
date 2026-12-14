@@ -67,7 +67,7 @@ fn uses_port(entry: &CameraEntry) -> bool {
     let has = |s: &String| s.contains("{port}");
     match &entry.action {
         Action::Docker(d) => {
-            d.devices.iter().any(has) || d.ports.iter().any(has) || d.command.iter().any(has) || d.env.values().any(has)
+            d.devices.iter().any(has) || d.ports.iter().any(has) || d.command.iter().any(has) || d.volumes.iter().any(has) || d.env.values().any(has)
         }
         Action::Compose(c) => c.env.values().any(has),
     }
@@ -200,6 +200,9 @@ impl Runner {
                     ports: d.ports.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     privileged: d.privileged,
                     gpus: d.gpus.clone(),
+                    network_mode: d.network_mode.clone(),
+                    ipc: d.ipc.clone(),
+                    volumes: d.volumes.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     command: d.command.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     env: d.env.iter().map(|(k, v)| (k.clone(), expand(v, entry, dev, port))).collect(),
                 };

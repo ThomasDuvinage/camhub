@@ -55,6 +55,13 @@ pub struct DockerRun {
     pub ports: Vec<String>,
     #[serde(default)]
     pub privileged: bool,
+    /// Like `docker run --network`, e.g. "host" for ROS 2 discovery.
+    pub network_mode: Option<String>,
+    /// Like `docker run --ipc`, e.g. "host" for DDS shared memory.
+    pub ipc: Option<String>,
+    /// Like `docker run -v`: "host:container[:ro]".
+    #[serde(default)]
+    pub volumes: Vec<String>,
     /// Like `docker run --gpus`: "all", a number of GPUs, or "device=0,1".
     pub gpus: Option<String>,
     /// Overrides the image's default command.

@@ -75,6 +75,10 @@ fn parse_gpus(spec: &str) -> Result<DeviceRequest> {
 
 /// Translate our config into the API's create-container body.
 fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
+    // Docker silently drops published ports on the host network.
+    if run.network_mode.as_deref() == Some("host") && !run.ports.is_empty() {
+        bail!("ports cannot be published with network_mode: host");
+    }
     let mut exposed = Vec::new();
     let mut bindings = HashMap::new();
     for p in &run.ports {
@@ -97,6 +101,9 @@ fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
             port_bindings: Some(bindings),
             privileged: Some(run.privileged),
             device_requests: gpus.map(|g| vec![g]),
+            network_mode: run.network_mode.clone(),
+            ipc_mode: run.ipc.clone(),
+            binds: Some(run.volumes.clone()),
             ..Default::default()
         }),
         ..Default::default()
@@ -202,6 +209,30 @@ mod tests {
         // A bare number in YAML is accepted too.
         let run: DockerRun = serde_yaml_ng::from_str("{ image: x, gpus: 1 }").unwrap();
         assert_eq!(run.gpus.as_deref(), Some("1"));
+    }
+
+    #[test]
+    fn host_network_rejects_ports() {
+        let run: DockerRun = serde_yaml_ng::from_str("{ image: x, network_mode: host, ports: ['1:1'] }").unwrap();
+        assert!(build_body(&run).is_err());
+    }
+
+    /// Needs Docker: `cargo test -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn ros_settings_reach_the_container() {
+        let engine = Engine::connect().unwrap();
+        let name = "ros-test-camhub";
+        let run: DockerRun = serde_yaml_ng::from_str(
+            "{ image: 'debian:trixie-slim', network_mode: host, ipc: host, volumes: ['/dev:/dev'], command: ['true'] }",
+        )
+        .unwrap();
+        engine.start(name, &run).await.unwrap();
+        let host = engine.docker.inspect_container(name, None).await.unwrap().host_config.unwrap();
+        engine.remove(name).await.unwrap();
+        assert_eq!(host.network_mode.as_deref(), Some("host"));
+        assert_eq!(host.ipc_mode.as_deref(), Some("host"));
+        assert_eq!(host.binds.unwrap(), ["/dev:/dev"]);
     }
 
     /// Needs Docker, the NVIDIA Container Toolkit and a GPU: `cargo test -- --ignored`

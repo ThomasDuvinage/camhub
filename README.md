@@ -108,6 +108,9 @@ cameras:
       privileged: true
       gpus: all                 # optional, like `docker run --gpus`: all, a number or "device=0,1"
       command: []               # optional, overrides the image's command
+      network_mode: bridge      # optional, like `docker run --network`; "host" excludes `ports`
+      ipc: private              # optional, like `docker run --ipc`
+      volumes: []               # optional, like `docker run -v`: host:container[:ro]
       env:
         CAMERA_SERIAL: "{serial}"
 
@@ -125,6 +128,12 @@ cameras:
 If `nvidia-smi` in a container says `Failed to initialize NVML: Unknown Error`, look for `no-cgroups = true` in `/etc/nvidia-container-runtime/config.toml`. With it, only privileged containers can open the GPU: set `privileged: true`, or set `no-cgroups = false` on the host (not for rootless Docker).
 
 Rules are checked in order and the first match wins, so put specific rules before wildcard ones.
+
+### ROS 2
+
+DDS discovery needs `network_mode: host`, and Fast DDS also needs `ipc: host` to use shared memory between containers and the host (see the `realsense_d415` rule). Pick the DDS with `RMW_IMPLEMENTATION` (the image must contain it) and use the same `ROS_DOMAIN_ID` as your other nodes.
+
+Containers run as root. If Fast DDS on the host lists the topics but receives nothing, its shared memory is probably not accessible to your user: use Cyclone DDS, or a UDP-only Fast DDS profile.
 
 ### Identical cameras
 
@@ -195,7 +204,7 @@ Ready-made links also exist without any rule, in `/dev/v4l/by-id/` (model and se
 
 ### Placeholders
 
-These can be used in `devices`, `ports`, `command` and `env` values:
+These can be used in `devices`, `ports`, `volumes`, `command` and `env` values:
 
 | Placeholder    | Value                                              |
 | -------------- | -------------------------------------------------- |

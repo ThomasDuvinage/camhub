@@ -16,12 +16,14 @@ cameras:
       # usb_port: "pci-0000:00:14.0-usb-0:1.4"   # value shown by `list`
       # udev_name: cam_left                       # CAMHUB_NAME from a udev rule
     docker:
-      image: camhub/realsense:latest
-      devices: ["{devnode}"]
+      image: ghcr.io/thomasduvinage/camhub-realsense-d415:0.1.0
       privileged: true
-      ports: ["{port}:8080"]    # {port} = first free host port from 8080
+      network_mode: host        # ROS 2 discovery from the host and the LAN
+      ipc: host                 # DDS shared memory
+      volumes: ["/dev:/dev"]    # video nodes that appear after the USB device
       env:
-        CAMERA_SERIAL: "{serial}"
+        ROS_DOMAIN_ID: "0"
+        RMW_IMPLEMENTATION: rmw_cyclonedds_cpp   # or rmw_fastrtps_cpp
 
   - name: webcam
     match:
