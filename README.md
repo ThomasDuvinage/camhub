@@ -290,6 +290,10 @@ Images already present are not updated: run `docker pull`.
 
 No registry credentials are passed for `docker:` rules, so their images must be public.
 
+## Camera registry
+
+Built a container for your camera? [List it in the registry](registry/README.md) so others can use it.
+
 ## Development
 
 ```bash
