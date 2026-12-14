@@ -1,6 +1,7 @@
 mod config;
 mod device;
 mod docker;
+mod logging;
 mod monitor;
 mod runner;
 
@@ -31,6 +32,12 @@ enum Command {
         /// Print docker commands instead of executing them
         #[arg(long)]
         dry_run: bool,
+        /// Log file (appended). Default: <temp dir>/camhub-supervisor.log
+        #[arg(long, env = "CAMHUB_LOG_FILE")]
+        log_file: Option<PathBuf>,
+        /// Log level: error, warn, info, debug, trace (RUST_LOG overrides)
+        #[arg(long, default_value = "info")]
+        log_level: String,
     },
     /// List connected cameras (handy to fill in the config)
     List,
@@ -50,7 +57,12 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Run { config, dry_run } => run(config, dry_run).await,
+        Command::Run { config, dry_run, log_file, log_level } => {
+            let log_file = log_file.unwrap_or_else(logging::default_path);
+            let _guard = logging::init(&log_file, &log_level)?;
+            tracing::info!("logging to {}", log_file.display());
+            run(config, dry_run).await
+        }
     }
 }
 
@@ -66,7 +78,7 @@ async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
         std::thread::spawn(move || monitor::watch(&stop, tx))
     };
 
-    println!("watching cameras ({} rules), Ctrl-C to quit", cfg.cameras.len());
+    tracing::info!("watching cameras ({} rules), Ctrl-C to quit", cfg.cameras.len());
     loop {
         tokio::select! {
             _ = tokio::signal::ctrl_c() => break,
@@ -77,7 +89,7 @@ async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
         }
     }
 
-    println!("shutting down");
+    tracing::info!("shutting down");
     stop.store(true, Ordering::SeqCst);
     runner.stop_all().await;
     watcher.join().expect("watcher thread panicked")
@@ -86,18 +98,18 @@ async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
 async fn handle(cfg: &Config, runner: &mut Runner, ev: Event) {
     match ev {
         Event::Added(dev) => {
-            println!("+ {} {}:{} {}", dev.connection_type, dev.vendor_id, dev.product_id, dev.serial);
+            tracing::info!("+ {} {}:{} {}", dev.connection_type, dev.vendor_id, dev.product_id, dev.serial);
             if let Some(entry) = cfg.find(&dev) {
-                println!("  matched '{}'", entry.name);
+                tracing::info!("matched rule '{}'", entry.name);
                 if let Err(e) = runner.start(entry, &dev).await {
-                    eprintln!("  error: {e:#}");
+                    tracing::error!("{e:#}");
                 }
             }
         }
         Event::Removed(dev) => {
-            println!("- {} {}:{} {}", dev.connection_type, dev.vendor_id, dev.product_id, dev.serial);
+            tracing::info!("- {} {}:{} {}", dev.connection_type, dev.vendor_id, dev.product_id, dev.serial);
             if let Err(e) = runner.stop(&dev.syspath).await {
-                eprintln!("  error: {e:#}");
+                tracing::error!("{e:#}");
             }
         }
     }

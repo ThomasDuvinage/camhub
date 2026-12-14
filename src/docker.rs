@@ -77,7 +77,7 @@ impl Engine {
         if self.docker.inspect_image(image, None::<bollard::query_parameters::InspectImageOptions>).await.is_ok() {
             return Ok(());
         }
-        println!("  pulling {image}");
+        tracing::info!("pulling {image}");
         let opts = CreateImageOptionsBuilder::new().from_image(image).build();
         self.docker
             .create_image(Some(opts), None, None)

@@ -86,13 +86,26 @@ impl Runner {
     }
 
     async fn exec(&self, cmd: &mut Command) -> Result<()> {
-        println!("  $ {cmd:?}");
+        let line = format!("{:?}", cmd.as_std());
         if self.dry_run {
+            tracing::info!("[dry-run] {line}");
             return Ok(());
         }
-        let status = cmd.status().await.context("failed to run docker (is it installed?)")?;
-        if !status.success() {
-            bail!("command exited with {status}");
+        tracing::info!("run {line}");
+        // Capture output so it lands in the log file instead of the terminal.
+        let out = cmd.output().await.context("failed to run docker (is it installed?)")?;
+        for (stream, bytes) in [("stdout", &out.stdout), ("stderr", &out.stderr)] {
+            // docker compose redraws progress with \r; treat it as a line break.
+            for l in String::from_utf8_lossy(bytes).split(['\n', '\r']).map(str::trim).filter(|l| !l.is_empty()) {
+                if out.status.success() {
+                    tracing::debug!("docker {stream}: {l}");
+                } else {
+                    tracing::warn!("docker {stream}: {l}");
+                }
+            }
+        }
+        if !out.status.success() {
+            bail!("command exited with {}", out.status);
         }
         Ok(())
     }
@@ -110,7 +123,7 @@ impl Runner {
         let port = if uses_port(entry) {
             match self.alloc_port(&dev.physical) {
                 Ok(p) => {
-                    println!("  host port {p}");
+                    tracing::info!("host port {p}");
                     Some(p)
                 }
                 Err(e) => return Err(e),
@@ -138,7 +151,7 @@ impl Runner {
                     command: d.command.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     env: d.env.iter().map(|(k, v)| (k.clone(), expand(v, entry, dev, port))).collect(),
                 };
-                println!("  start container {unique} ({run:?})");
+                tracing::info!("start container {unique} ({run:?})");
                 if !self.dry_run {
                     self.engine.start(&unique, &run).await?;
                 }
@@ -174,14 +187,14 @@ impl Runner {
         self.claimed.remove(physical);
         self.ports.remove(physical);
         let Some(inst) = self.active.remove(physical) else { return Ok(()) };
-        println!("stopping {}", inst.name);
+        tracing::info!("stopping {}", inst.name);
         self.teardown(inst.kind).await
     }
 
     async fn teardown(&self, kind: Teardown) -> Result<()> {
         match kind {
             Teardown::Container(name) => {
-                println!("  remove container {name}");
+                tracing::info!("remove container {name}");
                 if self.dry_run { Ok(()) } else { self.engine.remove(&name).await }
             }
             Teardown::Compose { project, file } => {
@@ -200,7 +213,7 @@ impl Runner {
         let keys: Vec<String> = self.active.keys().cloned().collect();
         for k in keys {
             if let Err(e) = self.stop_physical(&k).await {
-                eprintln!("error: {e:#}");
+                tracing::error!("{e:#}");
             }
         }
     }
