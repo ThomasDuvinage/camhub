@@ -32,6 +32,36 @@ cargo test                               # unit tests
 
 Use `list` to find the `vendor_id`, `product_id` and `serial` values for your config.
 
+## Running in a container
+
+The supervisor can run in a container itself, so the host only needs Docker (no Rust or `libudev-dev`). Camera containers are started on the host's daemon, next to the supervisor's, not inside it. Run these from the repository root:
+
+```bash
+docker compose -f docker/supervisor/docker-compose.yml up -d --build       # build and start
+docker compose -f docker/supervisor/docker-compose.yml logs -f             # follow the log
+docker compose -f docker/supervisor/docker-compose.yml stop                # stop it and the camera containers
+docker compose -f docker/supervisor/docker-compose.yml run --rm supervisor list
+```
+
+What [the compose file](docker/supervisor/docker-compose.yml) sets up, and why:
+
+| Setting                         | Needed for                                                  |
+| ------------------------------- | ----------------------------------------------------------- |
+| `network_mode: host`            | receiving udev events; finding free host ports for `{port}` |
+| `/run/udev` (read-only)         | device properties such as serial and capture capability     |
+| `/var/run/docker.sock`          | starting and stopping containers                            |
+| `config/`, `docker/` (read-only) | the config and the compose files it refers to              |
+| `stop_grace_period: 60s`        | time to remove the camera containers on stop                |
+
+It needs neither `privileged` nor `/dev`: the supervisor passes device paths to Docker but never opens a camera.
+
+- `restart: unless-stopped` also starts it again after a reboot.
+- After editing the config, run `restart`; after changing the code, `up -d --build`.
+- Keep the supervisor's compose project name from starting with `camhub-`, or it removes itself as a leftover at startup.
+- Relative bind mounts (`./data:/data`) in a camera's compose file don't work: the path is resolved inside the supervisor container but looked up on the host. Use absolute host paths or named volumes.
+- Access to the Docker socket amounts to root on the host.
+- Don't run it together with a supervisor started by `cargo run`.
+
 ## Logging
 
 `run` writes a plain-text log (no colors, appended across runs) and also prints it to the terminal. Default file: `/tmp/camhub-supervisor.log` (the system temp dir).
@@ -171,6 +201,7 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 | `src/logging.rs` | log file and terminal setup                        |
 | `src/docker.rs`  | Docker Engine API calls (bollard) for `docker:` rules |
 | `src/runner.rs`  | starts and stops containers, tracks what is running |
+| `docker/supervisor/` | image and compose file to run the supervisor in a container |
 
 ## Known limitations
 
