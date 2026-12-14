@@ -32,6 +32,12 @@ cargo test                               # unit tests
 
 Use `list` to find the `vendor_id`, `product_id` and `serial` values for your config.
 
+## Developing in a dev container
+
+[.devcontainer/](.devcontainer/devcontainer.json) has the Rust toolchain, `libudev-dev` and the Docker CLI, so the `cargo` commands above work without installing anything else on the host. Open the folder with VS Code ("Reopen in Container") or run `devpod up .`.
+
+It uses the host's network, udev database and Docker daemon, so a real `run` in it starts real containers on the host. The repository is mounted at the same path as on the host, and builds go to `/home/vscode/target`.
+
 ## Running in a container
 
 The supervisor can run in a container itself, so the host only needs Docker (no Rust or `libudev-dev`). Camera containers are started on the host's daemon, next to the supervisor's, not inside it. Run these from the repository root:
@@ -201,6 +207,7 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 | `src/logging.rs` | log file and terminal setup                        |
 | `src/docker.rs`  | Docker Engine API calls (bollard) for `docker:` rules |
 | `src/runner.rs`  | starts and stops containers, tracks what is running |
+| `.devcontainer/` | development environment |
 | `docker/supervisor/` | image and compose file to run the supervisor in a container |
 
 ## Known limitations
