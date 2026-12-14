@@ -1,0 +1,20 @@
+name: webcam
+version: 0.1.0
+description: Any V4L2 webcam, streamed over WebSocket.
+author: Thomas Duvinage
+repository: https://github.com/ThomasDuvinage/camhub
+license: BSD-2-Clause
+
+connection_type: v4l2
+supported_ids:
+  - ["*", "*"]
+
+runtime_type: docker
+docker_image: ghcr.io/thomasduvinage/camhub-webcam-stream:latest
+docker_port: 8080
+
+# Same as docker-compose.yml.
+requires_privileged: true
+env:
+  CAMERA_DEVICE: "{devnode}"
+  STREAM_PORT: "8080"

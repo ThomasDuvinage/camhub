@@ -46,6 +46,9 @@ def digest(image: str) -> str:
 
 def update(entry: dict) -> tuple[dict, dict] | None:
     """The entry for the newest release and its manifest, or None if up to date."""
+    # Entries pinned to a commit are updated by whoever builds them.
+    if not TAG.match(entry["ref"]):
+        return None
     tag = newest_tag(remote_tags(entry["repository"]), entry["ref"])
     if tag is None:
         return None

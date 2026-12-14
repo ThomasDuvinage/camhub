@@ -43,9 +43,9 @@
       "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
     },
     "ref": {
-      "description": "Release tag. It must match the manifest's version.",
+      "description": "Release tag, which must match the manifest's version, or a full commit SHA.",
       "type": "string",
-      "pattern": "^v?\\d+\\.\\d+\\.\\d+$"
+      "pattern": "^(v?\\d+\\.\\d+\\.\\d+|[0-9a-f]{40})$"
     },
     "manifest_path": {
       "description": "Manifest location inside the repository.",

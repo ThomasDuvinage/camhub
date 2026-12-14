@@ -33,6 +33,12 @@ No token or secret is needed.
 
 For later releases, change `version` and `docker_image` in the manifest and push the tag. The update pull request is opened for you within a day.
 
+## Built-in cameras
+
+[CI](../.github/workflows/ci.yml) lists the webcam image itself: after a push to `main` that changes `docker/webcam_docker`, it pins the new image in the registry. Such entries point to a commit instead of a release tag.
+
+A camera can only be listed once: entries can't share a repository and manifest, or an image. `camhub add` also refuses a camera when your config already has a rule for the same devices.
+
 ## Review
 
 Camera containers run on users' machines, often as root and sometimes privileged, so every listing and update is merged by hand. Entries pin the image by digest. Before merging, check the requested permissions against the Dockerfile.

@@ -59,6 +59,22 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("/dev:/dev", registry.permissions(extra))
 
 
+class DuplicateTest(unittest.TestCase):
+    def errors(self, **other):
+        return registry.duplicates([(Path("my_cam.yaml"), ENTRY), (Path("copy.yaml"), {**ENTRY, "name": "copy", **other})])
+
+    def test_same_source_or_image(self):
+        self.assertTrue(self.errors())
+        self.assertTrue(self.errors(repository="https://github.com/me/fork"))
+        self.assertEqual(self.errors(repository="https://github.com/me/two", image=f"ghcr.io/me/two@sha256:{SHA}"), [])
+
+    def test_commit_ref_needs_no_matching_version(self):
+        self.assertEqual(check({"ref": "d" * 40}), [])
+
+    def test_repeated_usb_id(self):
+        self.assertTrue(check(manifest={"supported_ids": [["1", "2"], ["1", "2"]]}))
+
+
 class SnapshotTest(unittest.TestCase):
     def snapshot(self, entry, previous):
         with mock.patch.object(registry, "fetch_manifest", return_value={**MANIFEST, "requires_privileged": True}):

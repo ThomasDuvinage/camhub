@@ -64,3 +64,42 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # Lists the webcam image in the camera registry, or updates its entry when
+  # docker/webcam_docker changed.
+  list-webcam:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: list-webcam
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyyaml jsonschema
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Update the registry entry
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/camhub-webcam-stream"
+          digest=$(docker buildx imagetools inspect "$image:sha-${GITHUB_SHA::7}" --format '{{.Manifest.Digest}}')
+          python registry/scripts/publish.py docker/webcam_docker \
+            --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --image "$image@$digest"
+      - name: Commit
+        run: |
+          git add registry
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(registry): update the webcam camera"
+          git push origin HEAD:main

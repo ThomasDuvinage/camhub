@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -96,7 +97,8 @@ def check_manifest(entry: dict, manifest: dict) -> list[str]:
     errors = [f"manifest: {e}" for e in m_errors]
     if manifest.get("name") != entry["name"]:
         errors.append(f"manifest name '{manifest.get('name')}' differs from registry name '{entry['name']}'")
-    if str(manifest.get("version")) != entry["ref"].removeprefix("v"):
+    is_commit = re.fullmatch(r"[0-9a-f]{40}", entry["ref"])
+    if not is_commit and str(manifest.get("version")) != entry["ref"].removeprefix("v"):
         errors.append(f"manifest version '{manifest.get('version')}' differs from tag '{entry['ref']}'")
     image = manifest.get("docker_image")
     if isinstance(image, str) and repository_of(image) != repository_of(entry["image"]):
@@ -104,15 +106,34 @@ def check_manifest(entry: dict, manifest: dict) -> list[str]:
     return errors
 
 
+def duplicates(entries: list[tuple[Path, dict]]) -> list[tuple[Path, str]]:
+    """The same camera listed under two names. (Names are unique: one file each.)"""
+    seen: dict[tuple, str] = {}
+    errors = []
+    for path, entry in entries:
+        keys = []
+        if "repository" in entry:
+            keys.append(("source", entry["repository"].lower(), entry.get("manifest_path", "manifest.yaml")))
+        if "image" in entry:
+            keys.append(("image", repository_of(entry["image"]).lower()))
+        for key in keys:
+            if key in seen:
+                errors.append((path, f"same {key[0]} as '{seen[key]}'"))
+                break
+        for key in keys:
+            seen.setdefault(key, path.stem)
+    return errors
+
+
 def cmd_validate(fetch: bool) -> int:
     entries = load_entries()
     gha = os.environ.get("GITHUB_ACTIONS") == "true"
-    failed = 0
-    for path, entry in entries:
-        for msg in check_entry(path, entry, fetch):
-            failed += 1
-            rel = path.relative_to(ROOT.parent)
-            print(f"::error file={rel}::{msg}" if gha else f"error: {rel}: {msg}")
+    errors = [(path, msg) for path, entry in entries for msg in check_entry(path, entry, fetch)]
+    errors += duplicates(entries)
+    failed = len(errors)
+    for path, msg in errors:
+        rel = path.relative_to(ROOT.parent)
+        print(f"::error file={rel}::{msg}" if gha else f"error: {rel}: {msg}")
     if failed:
         return 1
     print(f"ok: {len(entries)} registry entr{'y' if len(entries) == 1 else 'ies'}")
@@ -175,7 +196,7 @@ def cmd_catalog(fetch: bool) -> int:
     rows = []
     for entry in cameras:
         manifest = entry["manifest"]
-        source = f"[{entry['repository'].removeprefix('https://github.com/')}]({entry['repository']}/tree/{entry['ref']}) @ `{entry['ref']}`"
+        source = f"[{entry['repository'].removeprefix('https://github.com/')}]({entry['repository']}/tree/{entry['ref']}) @ `{entry['ref'][:12]}`"
         rows.append(
             f"| `{entry['name']}` | {cell(entry['description'])} | {cell(', '.join(entry.get('hardware', [])) or '-')} "
             f"| {permissions(manifest)} | {source} |"
