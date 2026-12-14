@@ -1,5 +1,35 @@
 const $ = id => document.getElementById(id);
 let selected = null; // container id
+const usage = new Map(); // container id -> CPU and memory
+
+async function showCpu() {
+  const cpu = JSON.parse(await fetchText("api/cpu"));
+  $("cpu").textContent = `${cpu.percent.toFixed(0)} %`;
+  $("cpu-meter").value = cpu.percent;
+  $("cpu-cores").textContent = `${cpu.cores} cores`;
+}
+
+// Docker needs about a second per container, so ask for all of them at once
+// and don't hold up the table.
+async function loadUsage(rows) {
+  const ids = [...new Set(rows.filter(r => r.container?.state === "running").map(r => r.container.id))];
+  const found = await Promise.all(ids.map(id =>
+    fetchText(`api/containers/${id}/usage`).then(JSON.parse).catch(() => null))); // it may just have stopped
+  usage.clear();
+  ids.forEach((id, i) => found[i] && usage.set(id, found[i]));
+  for (const td of document.querySelectorAll("td[data-cpu]")) td.textContent = cpuText(td.dataset.cpu);
+  showUsage(rows);
+}
+
+const cpuText = id => (usage.has(id) ? `${usage.get(id).cpu_percent.toFixed(1)} %` : "–");
+
+function showUsage(rows) {
+  if (!selected) return;
+  const u = usage.get(selected);
+  const running = rows.some(r => r.container?.id === selected && r.container.state === "running");
+  if (!running) $("usage").textContent = "Not running.";
+  else if (u) $("usage").textContent = `CPU ${u.cpu_percent.toFixed(1)} % · memory ${mib(u.memory_bytes)} of ${mib(u.memory_limit_bytes)}`;
+}
 
 async function fetchText(url) {
   const r = await fetch(url);
@@ -126,6 +156,9 @@ async function showRows() {
     cell(tr, el("span", c?.name ?? "–"), c && el("small", c.image));
     cell(tr, c ? badge(c.state, c.state === "running" ? "good" : "bad") : el("span", "–"), c && el("small", c.status));
     cell(tr, el("span", c?.ports.join(", ") || "–"));
+    const cpu = tr.insertCell();
+    cpu.textContent = cpuText(c?.id);
+    if (c) cpu.dataset.cpu = c.id;
     cell(tr, el("span", gpuText(c, gpu)));
     cell(tr, badge(problem ?? "ok", problem ? "bad" : "good"));
     if (!c) continue;
@@ -138,7 +171,7 @@ async function showRows() {
   }
   if (!rows.length) {
     cell(body.insertRow(), el("span", "No camera plugged in and no camera container.", "muted"));
-    body.rows[0].cells[0].colSpan = 6;
+    body.rows[0].cells[0].colSpan = 7;
   }
   showSummary(rows);
   if (selected && !rows.some(r => r.container?.id === selected)) selected = null;
@@ -150,14 +183,9 @@ async function showRows() {
 async function showDetail(rows) {
   const id = selected;
   if (!id) return;
-  const running = rows.some(r => r.container?.id === id && r.container.state === "running");
+  showUsage(rows);
   const log = await fetchText(`api/containers/${id}/logs`);
-  if (id !== selected) return;
-  setLog($("log"), log || "(no output)");
-  if (!running) { $("usage").textContent = "Not running."; return; }
-  const u = JSON.parse(await fetchText(`api/containers/${id}/usage`));
-  if (id !== selected) return;
-  $("usage").textContent = `CPU ${u.cpu_percent.toFixed(1)} % · memory ${mib(u.memory_bytes)} of ${mib(u.memory_limit_bytes)}`;
+  if (id === selected) setLog($("log"), log || "(no output)");
 }
 
 // One request chain at a time, restarted 2 s after it ends.
@@ -168,10 +196,11 @@ const refresh = {
     this.busy = true;
     clearTimeout(this.timer);
     try {
-      await showGpus();
-      const rows = await showRows();
+      const [rows] = await Promise.all([showRows(), showCpu(), showGpus()]);
+      const measured = loadUsage(rows);
       await showDetail(rows);
       setLog($("supervisor"), await fetchText("api/supervisor-log").catch(e => e.message));
+      await measured;
       $("error").hidden = true;
       $("live").textContent = "live";
       $("live").className = "badge good";

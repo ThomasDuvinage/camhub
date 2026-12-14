@@ -13,7 +13,7 @@ libc = "0.2.191"
 nvml-wrapper = "0.13.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_yaml_ng = "0.10.0"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "process"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "process", "fs"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

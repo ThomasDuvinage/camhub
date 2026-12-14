@@ -13,6 +13,7 @@ use std::{
 };
 
 use super::App;
+use super::cpu::{self, Cpu};
 use super::gpu::{self, Gpu};
 use super::overview::{Row, overview};
 use crate::docker::CameraContainer;
@@ -51,6 +52,10 @@ pub async fn cameras(State(app): State<Arc<App>>) -> Result<Json<Vec<Row>>, Fail
         }
     }
     Ok(Json(rows))
+}
+
+pub async fn cpu() -> Result<Json<Cpu>, Failure> {
+    Ok(Json(cpu::sample().await?))
 }
 
 /// The machine's GPUs; empty without the NVIDIA driver.

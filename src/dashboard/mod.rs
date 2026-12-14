@@ -1,5 +1,6 @@
 //! A read-only web page showing each camera next to the container it got.
 mod api;
+mod cpu;
 mod gpu;
 mod overview;
 
@@ -50,6 +51,7 @@ pub async fn serve(config: Config, port: u16, log_file: PathBuf) -> Result<()> {
         .route("/style.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("web/style.css")) }))
         .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("web/app.js")) }))
         .route("/api/cameras", get(api::cameras))
+        .route("/api/cpu", get(api::cpu))
         .route("/api/gpus", get(api::gpus))
         .route("/api/containers/{id}/logs", get(api::logs))
         .route("/api/containers/{id}/usage", get(api::usage))

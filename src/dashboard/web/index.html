@@ -23,12 +23,20 @@
     <div class="stat"><span class="muted">Healthy</span><strong id="healthy">–</strong></div>
     <div class="stat"><span class="muted">Need attention</span><strong id="attention">–</strong></div>
   </div>
-  <div id="gpus" class="stats"></div>
+  <div class="stats">
+    <div class="stat">
+      <span class="muted">CPU</span>
+      <strong id="cpu">–</strong>
+      <meter id="cpu-meter" max="100" value="0" title="CPU load of this machine"></meter>
+      <small id="cpu-cores"></small>
+    </div>
+    <div id="gpus" class="group"></div>
+  </div>
 
   <section class="card">
     <div class="scroll">
       <table>
-        <thead><tr><th>Camera</th><th>Container</th><th>State</th><th>Port</th><th>GPU</th><th>Health</th></tr></thead>
+        <thead><tr><th>Camera</th><th>Container</th><th>State</th><th>Port</th><th title="100 % is one core">CPU</th><th>GPU</th><th>Health</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
