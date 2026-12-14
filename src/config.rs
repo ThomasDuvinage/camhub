@@ -55,6 +55,8 @@ pub struct DockerRun {
     pub ports: Vec<String>,
     #[serde(default)]
     pub privileged: bool,
+    /// Like `docker run --gpus`: "all", a number of GPUs, or "device=0,1".
+    pub gpus: Option<String>,
     /// Overrides the image's default command.
     #[serde(default)]
     pub command: Vec<String>,

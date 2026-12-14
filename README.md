@@ -106,6 +106,7 @@ cameras:
       devices: ["{devnode}"]    # host[:container] device paths
       ports: ["{port}:8080"]    # host:container[/udp]
       privileged: true
+      gpus: all                 # optional, like `docker run --gpus`: all, a number or "device=0,1"
       command: []               # optional, overrides the image's command
       env:
         CAMERA_SERIAL: "{serial}"
@@ -118,6 +119,10 @@ cameras:
         CAMERA_DEVICE: "{devnode}"
         STREAM_PORT: "{port}"
 ```
+
+`gpus` needs the NVIDIA Container Toolkit on the host; `privileged` alone does not give a container the driver libraries. `compose:` rules ask for a GPU in their compose file instead (`deploy.resources.reservations.devices`).
+
+If `nvidia-smi` in a container says `Failed to initialize NVML: Unknown Error`, look for `no-cgroups = true` in `/etc/nvidia-container-runtime/config.toml`. With it, only privileged containers can open the GPU: set `privileged: true`, or set `no-cgroups = false` on the host (not for rootless Docker).
 
 Rules are checked in order and the first match wins, so put specific rules before wildcard ones.
 

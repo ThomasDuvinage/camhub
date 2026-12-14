@@ -172,6 +172,7 @@ impl Runner {
                     devices: d.devices.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     ports: d.ports.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     privileged: d.privileged,
+                    gpus: d.gpus.clone(),
                     command: d.command.iter().map(|v| expand(v, entry, dev, port)).collect(),
                     env: d.env.iter().map(|(k, v)| (k.clone(), expand(v, entry, dev, port))).collect(),
                 };

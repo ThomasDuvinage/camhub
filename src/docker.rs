@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use bollard::{
     Docker,
     errors::Error as BollardError,
-    models::{ContainerCreateBody, DeviceMapping, HostConfig, PortBinding},
+    models::{ContainerCreateBody, DeviceMapping, DeviceRequest, HostConfig, PortBinding},
     query_parameters::{ListContainersOptionsBuilder, CreateContainerOptionsBuilder, CreateImageOptionsBuilder, RemoveContainerOptionsBuilder},
 };
 use futures_util::TryStreamExt;
@@ -44,6 +44,25 @@ fn parse_device(spec: &str) -> DeviceMapping {
     }
 }
 
+/// "all", "2" or "device=0,1" -> the API request behind `docker run --gpus`
+fn parse_gpus(spec: &str) -> Result<DeviceRequest> {
+    let mut request = DeviceRequest {
+        capabilities: Some(vec![vec!["gpu".to_string()]]),
+        ..Default::default()
+    };
+    if spec == "all" {
+        request.count = Some(-1);
+    } else if let Some(ids) = spec.strip_prefix("device=").filter(|ids| !ids.is_empty()) {
+        request.device_ids = Some(ids.split(',').map(str::to_string).collect());
+    } else {
+        match spec.parse() {
+            Ok(n) if n > 0 => request.count = Some(n),
+            _ => bail!("gpus '{spec}' must be \"all\", a number or \"device=0,1\""),
+        }
+    }
+    Ok(request)
+}
+
 /// Translate our config into the API's create-container body.
 fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
     let mut exposed = Vec::new();
@@ -56,6 +75,7 @@ fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
             Some(vec![PortBinding { host_ip: None, host_port: Some(host) }]),
         );
     }
+    let gpus = run.gpus.as_deref().map(parse_gpus).transpose()?;
     Ok(ContainerCreateBody {
         image: Some(run.image.clone()),
         env: Some(run.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
@@ -66,6 +86,7 @@ fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
             devices: Some(run.devices.iter().map(|d| parse_device(d)).collect()),
             port_bindings: Some(bindings),
             privileged: Some(run.privileged),
+            device_requests: gpus.map(|g| vec![g]),
             ..Default::default()
         }),
         ..Default::default()
@@ -150,5 +171,36 @@ mod tests {
         let d = parse_device("/dev/video0:/dev/cam");
         assert_eq!(d.path_in_container.as_deref(), Some("/dev/cam"));
         assert_eq!(parse_device("/dev/x").path_on_host.as_deref(), Some("/dev/x"));
+    }
+
+    #[test]
+    fn gpus() {
+        assert_eq!(parse_gpus("all").unwrap().count, Some(-1));
+        assert_eq!(parse_gpus("2").unwrap().count, Some(2));
+        assert_eq!(parse_gpus("device=0,1").unwrap().device_ids.unwrap(), ["0", "1"]);
+        assert!(parse_gpus("0").is_err());
+        assert!(parse_gpus("device=").is_err());
+        assert!(parse_gpus("yes").is_err());
+        // A bare number in YAML is accepted too.
+        let run: DockerRun = serde_yaml_ng::from_str("{ image: x, gpus: 1 }").unwrap();
+        assert_eq!(run.gpus.as_deref(), Some("1"));
+    }
+
+    /// Needs Docker, the NVIDIA Container Toolkit and a GPU: `cargo test -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn gpu_reaches_the_container() {
+        let engine = Engine::connect().unwrap();
+        let name = "gpu-test-camhub";
+        // Privileged so it also passes with `no-cgroups = true` (see README);
+        // `nvidia-smi` is only there if `gpus` worked.
+        let run: DockerRun = serde_yaml_ng::from_str(
+            "{ image: 'debian:trixie-slim', gpus: all, privileged: true, command: [nvidia-smi, -L] }",
+        )
+        .unwrap();
+        engine.start(name, &run).await.unwrap();
+        let exit: Vec<_> = engine.docker.wait_container(name, None::<bollard::query_parameters::WaitContainerOptions>).try_collect().await.unwrap();
+        engine.remove(name).await.unwrap();
+        assert_eq!(exit[0].status_code, 0);
     }
 }
