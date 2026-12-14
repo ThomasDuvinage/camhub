@@ -16,6 +16,44 @@ function cell(tr, main, sub, cls) {
   if (sub) td.appendChild(document.createElement("small")).textContent = sub;
 }
 
+// The webcam image sends each frame as one binary JPEG message.
+let stream = null;
+
+function stopVideo(note = "") {
+  if (stream) {
+    stream.onclose = stream.onmessage = null;
+    stream.close();
+    stream = null;
+  }
+  URL.revokeObjectURL($("frame").src);
+  $("frame").removeAttribute("src");
+  $("frame").hidden = true;
+  $("video").textContent = "Show video";
+  $("video-note").textContent = note;
+}
+
+function startVideo(port) {
+  stream = new WebSocket(`ws://${location.hostname}:${port}/stream`);
+  stream.binaryType = "blob";
+  stream.onmessage = ({ data }) => {
+    URL.revokeObjectURL($("frame").src);
+    $("frame").src = URL.createObjectURL(new Blob([data], { type: "image/jpeg" }));
+    $("frame").hidden = false;
+    $("video-note").textContent = "";
+  };
+  stream.onclose = () => stopVideo(`No video on port ${port}.`);
+  $("video").textContent = "Hide video";
+  $("video-note").textContent = "connecting…";
+}
+
+// Offered only while the selected container runs and publishes a port.
+function offerVideo(container) {
+  const port = container?.state === "running" ? container.ports[0] : undefined;
+  $("video").hidden = !port;
+  $("video").onclick = () => (stream ? stopVideo() : startVideo(port));
+  if (!port && stream) stopVideo();
+}
+
 // Follow new lines unless the reader has scrolled up.
 function setLog(pre, text) {
   const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 5;
@@ -55,10 +93,11 @@ async function showRows() {
     cell(tr, problem ?? "ok", null, problem ? "bad" : "good");
     if (!c) continue;
     tr.className = c.id === selected ? "pick selected" : "pick";
-    tr.onclick = () => { selected = c.id; $("title").textContent = c.name; $("log").textContent = $("usage").textContent = "loading…"; refresh.now(); };
+    tr.onclick = () => { if (selected !== c.id) stopVideo(); selected = c.id; $("title").textContent = c.name; $("log").textContent = $("usage").textContent = "loading…"; refresh.now(); };
   }
   if (!rows.length) cell(body.insertRow(), "No camera plugged in and no camera container.");
   if (selected && !rows.some(r => r.container?.id === selected)) selected = null;
+  offerVideo(rows.find(r => r.container && r.container.id === selected)?.container);
   $("detail").hidden = !selected;
   return rows;
 }

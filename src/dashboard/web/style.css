@@ -11,3 +11,4 @@ small { opacity: .7; display: block; }
 pre { background: #8881; padding: .8rem; max-height: 22rem; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 #error { color: var(--bad); }
 #gpus { white-space: pre-line; }
+#frame { max-width: 100%; max-height: 30rem; }
