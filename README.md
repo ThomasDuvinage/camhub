@@ -41,7 +41,7 @@ devpod up . --ide none                                                  # build 
 docker exec -it -u vscode -w "$PWD" "$(docker ps -qf volume="$PWD")" bash   # shell inside it
 ```
 
-`ssh <workspace name>.devpod` works too, but fails at setup if DevPod's `GPG_AGENT_FORWARDING` option is on and forwarding doesn't work on your machine. VS Code users can use "Reopen in Container" instead.
+`ssh <workspace name>.devpod` works too, but fails at setup if DevPod's `GPG_AGENT_FORWARDING` option is on and forwarding doesn't work on your machine; VS Code connects through the same entry. To fix it, run `devpod context set-options -o GPG_AGENT_FORWARDING=false`, then `devpod up` again to rewrite the entry. VS Code users can use "Reopen in Container" instead.
 
 It uses the host's network, udev database and Docker daemon, so a real `run` in it starts real containers on the host. The repository is mounted at the same path as on the host, and builds go to `/home/vscode/target`.
 
