@@ -1,11 +1,28 @@
 use anyhow::{bail, Context, Result};
 use std::collections::{HashMap, HashSet};
+use std::{process::Stdio, time::Duration};
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
 
 use crate::config::{Action, CameraEntry, DockerRun};
 use crate::docker::Engine;
 use crate::device::DeviceInfo;
 use crate::naming::instance_name;
+
+/// How often to say that a silent command is still running.
+const HEARTBEAT: Duration = Duration::from_secs(15);
+
+/// Log each line of a command's output as soon as it is printed.
+async fn log_lines(stream: &str, output: Option<impl AsyncRead + Unpin>) {
+    let Some(output) = output else { return };
+    let mut chunks = BufReader::new(output).split(b'\n');
+    while let Ok(Some(chunk)) = chunks.next_segment().await {
+        // docker compose redraws progress with \r; treat it as a line break.
+        for l in String::from_utf8_lossy(&chunk).split('\r').map(str::trim).filter(|l| !l.is_empty()) {
+            tracing::info!("docker {stream}: {l}");
+        }
+    }
+}
 
 /// Something we started and must tear down when the camera goes away.
 struct Instance {
@@ -99,20 +116,30 @@ impl Runner {
             return Ok(());
         }
         tracing::info!("run {line}");
-        // Capture output so it lands in the log file instead of the terminal.
-        let out = cmd.output().await.context("failed to run docker (is it installed?)")?;
-        for (stream, bytes) in [("stdout", &out.stdout), ("stderr", &out.stderr)] {
-            // docker compose redraws progress with \r; treat it as a line break.
-            for l in String::from_utf8_lossy(bytes).split(['\n', '\r']).map(str::trim).filter(|l| !l.is_empty()) {
-                if out.status.success() {
-                    tracing::debug!("docker {stream}: {l}");
-                } else {
-                    tracing::warn!("docker {stream}: {l}");
-                }
+        // Piped so that it reaches the log file too. A first `up` may build an
+        // image for minutes, so show the output as it comes.
+        let mut child = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .context("failed to run docker (is it installed?)")?;
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+        let run = async {
+            tokio::join!(log_lines("stdout", stdout), log_lines("stderr", stderr));
+            child.wait().await
+        };
+        tokio::pin!(run);
+        let started = tokio::time::Instant::now();
+        let mut heartbeat = tokio::time::interval_at(started + HEARTBEAT, HEARTBEAT);
+        let status = loop {
+            tokio::select! {
+                status = &mut run => break status.context("cannot wait for docker")?,
+                _ = heartbeat.tick() => tracing::info!("still running after {} s", started.elapsed().as_secs()),
             }
-        }
-        if !out.status.success() {
-            bail!("command exited with {}", out.status);
+        };
+        if !status.success() {
+            bail!("command exited with {status}");
         }
         Ok(())
     }
