@@ -29,6 +29,20 @@ cargo test                               # unit tests
 
 Use `list` to find the `vendor_id`, `product_id` and `serial` values for your config.
 
+## Logging
+
+`run` writes a plain-text log (no colors, appended across runs) and also prints it to the terminal. Default file: `/tmp/camhub-supervisor.log` (the system temp dir).
+
+```bash
+tail -f /tmp/camhub-supervisor.log                          # follow it
+cargo run -- run --log-file ~/camhub.log                    # custom path (parent dirs are created)
+CAMHUB_LOG_FILE=/var/log/camhub.log cargo run -- run        # same, via environment
+cargo run -- run --log-level debug                          # also log docker's own output
+RUST_LOG=camhub_supervisor=trace cargo run -- run           # RUST_LOG overrides --log-level
+```
+
+Each line is `<UTC timestamp> <LEVEL> <module>: <message>`. At `info` you get plug/unplug events, matched rules, the docker commands run and errors; docker's output is kept at `debug`, and shown as `WARN` when a command fails.
+
 ## Configuration
 
 See [config/cameras.yaml](config/cameras.yaml). Each entry in `cameras` has a name, a `match` block and exactly one action.
@@ -84,6 +98,7 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 | `src/config.rs`  | YAML model, matching rules, tests                  |
 | `src/device.rs`  | udev device to `DeviceInfo`                        |
 | `src/monitor.rs` | initial scan and the udev event loop               |
+| `src/logging.rs` | log file and terminal setup                        |
 | `src/docker.rs`  | Docker Engine API calls (bollard) for `docker:` rules |
 | `src/runner.rs`  | starts and stops containers, tracks what is running |
 
