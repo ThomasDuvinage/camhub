@@ -309,15 +309,6 @@ VS Code users can use "Reopen in Container" instead.
 
 It uses the host's network and Docker daemon, so a real `run` in it starts real containers on the host.
 
-### Layout
-
-| Path | Role |
-| --- | --- |
-| `src/` | the supervisor |
-| `dashboard/` | the web dashboard |
-| `config/` | camera rules |
-| `docker/` | supervisor and webcam images, with their compose files |
-
 ## Known limitations
 
 - Linux only, since it relies on udev.
