@@ -292,7 +292,14 @@ No registry credentials are passed for `docker:` rules, so their images must be 
 
 ## Camera registry
 
-Built a container for your camera? [List it in the registry](registry/README.md) so others can use it.
+Add a camera someone else has packaged, without writing its rule by hand:
+
+```bash
+cargo run -p camhub-cli -- list --available
+cargo run -p camhub-cli -- add <name>
+```
+
+See the [registry](registry/README.md) for `list` and `remove`, and to list your own camera so others can use it.
 
 ## Development
 

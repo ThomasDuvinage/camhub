@@ -2,6 +2,25 @@
 
 The camera containers available for CamHub are listed in [PLUGINS.md](PLUGINS.md). Each one lives in its author's repository.
 
+## Use a camera
+
+From the repository root:
+
+```bash
+cargo run -p camhub-cli -- list --available   # cameras in the registry
+cargo run -p camhub-cli -- add <name>         # show what it gets, then add it to config/cameras.yaml
+cargo run -p camhub-cli -- list               # cameras in your config
+cargo run -p camhub-cli -- remove <name>
+```
+
+Restart the supervisor afterwards. `-c <file>` edits another config.
+
+With Docker only:
+
+```bash
+docker compose -f docker/supervisor/docker-compose.yml run --rm -v "$PWD/config:/edit" --entrypoint camhub supervisor -c /edit/cameras.yaml add <name>
+```
+
 ## List your camera
 
 No token or secret is needed.

@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src src
+COPY cli cli
 COPY dashboard dashboard
 RUN cargo build --release --locked --workspace
 
@@ -18,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         docker-compose \
         docker-buildx \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=build /src/target/release/camhub-supervisor /src/target/release/camhub-dashboard /usr/local/bin/
+COPY --from=build /src/target/release/camhub /src/target/release/camhub-supervisor /src/target/release/camhub-dashboard /usr/local/bin/
 WORKDIR /app
 ENTRYPOINT ["camhub-supervisor"]
 CMD ["run", "--config", "config/cameras.yaml"]

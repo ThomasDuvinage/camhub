@@ -18,4 +18,4 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 udev = "0.9.3"
 
 [workspace]
-members = ["dashboard"]
+members = ["cli", "dashboard"]
