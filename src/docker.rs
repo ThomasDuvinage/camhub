@@ -66,7 +66,6 @@ fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
             devices: Some(run.devices.iter().map(|d| parse_device(d)).collect()),
             port_bindings: Some(bindings),
             privileged: Some(run.privileged),
-            auto_remove: Some(true),
             ..Default::default()
         }),
         ..Default::default()
