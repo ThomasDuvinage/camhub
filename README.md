@@ -4,7 +4,7 @@
 
 <p align="center"><em>Plug in a camera, get a container.</em></p>
 
-A small Rust daemon that watches for cameras being plugged in or out and starts or stops Docker containers according to a YAML config. It is a Rust take on the hotplug part of the C++ `camhub` project.
+A small Rust daemon that watches for cameras being plugged in or out and starts or stops Docker containers according to a YAML config.
 
 ## How it works
 
