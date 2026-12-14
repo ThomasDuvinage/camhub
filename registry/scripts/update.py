@@ -44,13 +44,6 @@ def digest(image: str) -> str:
     return run("docker", "buildx", "imagetools", "inspect", image, "--format", "{{.Manifest.Digest}}")
 
 
-def repository_of(image: str) -> str:
-    """Image reference without its tag and digest."""
-    name = image.partition("@")[0]
-    head, sep, last = name.rpartition("/")
-    return head + sep + last.partition(":")[0]
-
-
 def update(entry: dict) -> tuple[dict, dict] | None:
     """The entry for the newest release and its manifest, or None if up to date."""
     tag = newest_tag(remote_tags(entry["repository"]), entry["ref"])
@@ -63,9 +56,9 @@ def update(entry: dict) -> tuple[dict, dict] | None:
         raise ValueError(f"{tag}: {'; '.join(errors)}")
     image = manifest["docker_image"]
     # A new release must not quietly move to another image.
-    if repository_of(image) != repository_of(entry["image"]):
-        raise ValueError(f"{tag}: image moved to {repository_of(image)}; update the entry by hand")
-    new["image"] = f"{repository_of(image)}@{digest(image)}"
+    if registry.repository_of(image) != registry.repository_of(entry["image"]):
+        raise ValueError(f"{tag}: image moved to {registry.repository_of(image)}; update the entry by hand")
+    new["image"] = f"{registry.repository_of(image)}@{digest(image)}"
     new["description"] = manifest["description"]
     return new, manifest
 

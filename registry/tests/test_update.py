@@ -18,8 +18,8 @@ class UpdateTest(unittest.TestCase):
         self.assertIsNone(update.newest_tag(tags, "v1.10.0"))
 
     def test_repository_of(self):
-        self.assertEqual(update.repository_of("host:5000/me/cam:1.0"), "host:5000/me/cam")
-        self.assertEqual(update.repository_of(ENTRY["image"]), "ghcr.io/me/my-cam")
+        self.assertEqual(registry.repository_of("host:5000/me/cam:1.0"), "host:5000/me/cam")
+        self.assertEqual(registry.repository_of(ENTRY["image"]), "ghcr.io/me/my-cam")
 
     def run_update(self, **manifest):
         with mock.patch.object(update, "remote_tags", return_value=["v1.1.0"]), \

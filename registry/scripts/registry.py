@@ -61,6 +61,13 @@ def fetch_manifest(entry: dict) -> dict:
     return data
 
 
+def repository_of(image: str) -> str:
+    """Image reference without its tag and digest."""
+    name = image.partition("@")[0]
+    head, sep, last = name.rpartition("/")
+    return head + sep + last.partition(":")[0]
+
+
 def check_entry(path: Path, entry: dict, fetch: bool) -> list[str]:
     schema = json.loads(ENTRY_SCHEMA.read_text())
     errors = [
@@ -90,6 +97,9 @@ def check_manifest(entry: dict, manifest: dict) -> list[str]:
         errors.append(f"manifest name '{manifest.get('name')}' differs from registry name '{entry['name']}'")
     if str(manifest.get("version")) != entry["ref"].removeprefix("v"):
         errors.append(f"manifest version '{manifest.get('version')}' differs from tag '{entry['ref']}'")
+    image = manifest.get("docker_image")
+    if isinstance(image, str) and repository_of(image) != repository_of(entry["image"]):
+        errors.append(f"manifest image '{repository_of(image)}' differs from registry image '{repository_of(entry['image'])}'")
     return errors
 
 

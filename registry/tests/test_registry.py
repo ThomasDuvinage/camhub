@@ -48,6 +48,7 @@ class EntryTest(unittest.TestCase):
         self.assertTrue(check(manifest={"name": "other"}))
         self.assertTrue(check(manifest={"version": "1.0.1"}))
         self.assertTrue(check(manifest={"unknown_key": 1}))
+        self.assertTrue(check(manifest={"docker_image": "ghcr.io/other/cam:1.0.0"}))
 
 
 class ManifestTest(unittest.TestCase):
