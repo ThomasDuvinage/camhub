@@ -83,11 +83,11 @@ It needs neither `privileged` nor `/dev`: the supervisor passes device paths to 
 tail -f /tmp/camhub-supervisor.log                          # follow it
 cargo run -- run --log-file ~/camhub.log                    # custom path (parent dirs are created)
 CAMHUB_LOG_FILE=/var/log/camhub.log cargo run -- run        # same, via environment
-cargo run -- run --log-level debug                          # also log docker's own output
+cargo run -- run --log-level debug                          # more detail
 RUST_LOG=camhub_supervisor=trace cargo run -- run           # RUST_LOG overrides --log-level
 ```
 
-Each line is `<UTC timestamp> <LEVEL> <module>: <message>`. At `info` you get plug/unplug events, matched rules, the docker commands run and errors; docker's output is kept at `debug`, and shown as `WARN` when a command fails.
+Each line is `<UTC timestamp> <LEVEL> <module>: <message>`. At `info` you get plug/unplug events, matched rules, the docker commands run and errors; docker's output is logged as it arrives, so an image build shows its progress, and a silent command is reported as still running every 15 s.
 
 ## Configuration
 
