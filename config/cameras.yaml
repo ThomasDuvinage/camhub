@@ -11,7 +11,10 @@ cameras:
       connection_type: usb      # usb | v4l2
       vendor_id: "8086"
       product_id: "0ad3"
-      # serial: "1234"          # optional, restrict to one physical camera
+      # To tell identical cameras apart (see README), any of:
+      # serial: "1234"
+      # usb_port: "pci-0000:00:14.0-usb-0:1.4"   # value shown by `list`
+      # udev_name: cam_left                       # CAMHUB_NAME from a udev rule
     docker:
       image: camhub/realsense:latest
       devices: ["{devnode}"]

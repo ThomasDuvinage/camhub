@@ -14,6 +14,10 @@ pub struct DeviceInfo {
     pub vendor_id: String,
     pub product_id: String,
     pub serial: String,
+    /// Which USB socket it is plugged into, e.g. "pci-0000:00:14.0-usb-0:1.4".
+    pub usb_port: String,
+    /// `CAMHUB_NAME` property, if a custom udev rule set one.
+    pub udev_name: String,
 }
 
 fn prop(dev: &Device, key: &str) -> Option<String> {
@@ -52,15 +56,16 @@ impl DeviceInfo {
         // A USB device is its own physical device. A V4L2 node belongs to the
         // nearest USB device above it (note: the lookup returns the *parent*,
         // so it must not be used for the USB device itself).
-        let physical = if connection_type == "usb" {
-            syspath.clone()
+        let parent = if connection_type == "usb" {
+            None
         } else {
-            dev.parent_with_subsystem_devtype("usb", "usb_device")
-                .ok()
-                .flatten()
-                .map(|p| p.syspath().to_string_lossy().into_owned())
-                .unwrap_or_else(|| syspath.clone())
+            dev.parent_with_subsystem_devtype("usb", "usb_device").ok().flatten()
         };
+        let usb_device = parent.as_ref().unwrap_or(dev);
+        let physical = usb_device.syspath().to_string_lossy().into_owned();
+        // Read from the USB device: a video node's ID_PATH also has the
+        // interface number ("...:1.0") appended.
+        let usb_port = prop(usb_device, "ID_PATH").unwrap_or_default();
 
         Some(DeviceInfo {
             syspath,
@@ -70,6 +75,8 @@ impl DeviceInfo {
             vendor_id,
             product_id,
             serial: prop(dev, "ID_SERIAL_SHORT").unwrap_or_default(),
+            usb_port,
+            udev_name: prop(dev, "CAMHUB_NAME").unwrap_or_default(),
         })
     }
 }

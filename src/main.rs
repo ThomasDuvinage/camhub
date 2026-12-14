@@ -57,7 +57,10 @@ async fn main() -> Result<()> {
                     d.connection_type, d.vendor_id, d.product_id, d.serial,
                     d.devnode.as_deref().unwrap_or("-")
                 );
-                println!("      physical={}", d.physical);
+                println!("      usb_port={}", d.usb_port);
+                if !d.udev_name.is_empty() {
+                    println!("      udev_name={}", d.udev_name);
+                }
             }
             Ok(())
         }

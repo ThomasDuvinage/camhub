@@ -135,8 +135,12 @@ impl Runner {
         if !self.claimed.insert(dev.physical.clone()) {
             return Ok(()); // this camera is already handled by an earlier event/rule
         }
-        // Unique per physical device: prefer serial, else the kernel path.
-        let id = if dev.serial.is_empty() { short_hash(&dev.physical) } else { sanitize(&dev.serial) };
+        // Unique per physical device. Some cheap cameras all report the same
+        // serial, so the USB position is always part of the name.
+        let mut id = short_hash(&dev.physical);
+        if !dev.serial.is_empty() {
+            id = format!("{}-{id}", sanitize(&dev.serial));
+        }
         // Lowercase: compose project names must be.
         let unique = format!("camhub-{}-{}", sanitize(&entry.name), id).to_lowercase();
 
@@ -257,6 +261,8 @@ mod tests {
             vendor_id: "8086".into(),
             product_id: "0ad3".into(),
             serial: "42".into(),
+            usb_port: String::new(),
+            udev_name: String::new(),
         };
         assert_eq!(expand("{port}:80 {devnode} {serial}", &entry, &dev, Some(8081)), "8081:80 /dev/x 42");
         assert_eq!(expand("{port}", &entry, &dev, None), "");
@@ -271,6 +277,8 @@ mod tests {
             vendor_id: "0c45".into(),
             product_id: "6732".into(),
             serial: serial.into(),
+            usb_port: String::new(),
+            udev_name: String::new(),
         }
     }
 

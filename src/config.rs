@@ -26,6 +26,10 @@ pub struct Matcher {
     #[serde(default = "wildcard")]
     pub product_id: String,
     pub serial: Option<String>,
+    /// USB socket, as shown by `list`. Tells identical cameras apart.
+    pub usb_port: Option<String>,
+    /// `CAMHUB_NAME` set by a custom udev rule.
+    pub udev_name: Option<String>,
 }
 
 fn wildcard() -> String {
@@ -105,6 +109,8 @@ impl Matcher {
                 .serial
                 .as_deref()
                 .is_none_or(|s| s == dev.serial)
+            && self.usb_port.as_deref().is_none_or(|p| p == dev.usb_port)
+            && self.udev_name.as_deref().is_none_or(|n| n == dev.udev_name)
     }
 }
 
@@ -121,6 +127,8 @@ mod tests {
             vendor_id: v.into(),
             product_id: p.into(),
             serial: s.into(),
+            usb_port: "usb-0:1".into(),
+            udev_name: "cam_left".into(),
         }
     }
 
@@ -131,10 +139,22 @@ mod tests {
             vendor_id: "8086".into(),
             product_id: "*".into(),
             serial: None,
+            usb_port: None,
+            udev_name: None,
         };
         assert!(m.accepts(&dev("usb", "8086", "0AD3", "")));
         assert!(!m.accepts(&dev("v4l2", "8086", "0ad3", "")));
         assert!(!m.accepts(&dev("usb", "046d", "0ad3", "")));
+    }
+
+    #[test]
+    fn identical_cameras_by_port_or_udev_name() {
+        let parse = |y: &str| serde_yaml_ng::from_str::<Matcher>(y).unwrap();
+        let d = dev("v4l2", "046d", "08e5", "");
+        assert!(parse("usb_port: usb-0:1").accepts(&d));
+        assert!(!parse("usb_port: usb-0:2").accepts(&d));
+        assert!(parse("udev_name: cam_left").accepts(&d));
+        assert!(!parse("udev_name: cam_right").accepts(&d));
     }
 
     #[test]
