@@ -34,6 +34,16 @@ fn parse_port(spec: &str) -> Result<(String, String)> {
     Ok((format!("{container}/{proto}"), host.to_string()))
 }
 
+/// The Engine API pulls every tag of a name that has none; `docker pull` only `latest`.
+fn with_tag(image: &str) -> String {
+    let last = image.rsplit('/').next().unwrap_or(image);
+    if last.contains([':', '@']) {
+        image.to_string()
+    } else {
+        format!("{image}:latest")
+    }
+}
+
 /// "/dev/video0" or "/dev/video0:/dev/cam" -> DeviceMapping
 fn parse_device(spec: &str) -> DeviceMapping {
     let (host, container) = spec.split_once(':').unwrap_or((spec, spec));
@@ -109,7 +119,7 @@ impl Engine {
             return Ok(());
         }
         tracing::info!("pulling {image}");
-        let opts = CreateImageOptionsBuilder::new().from_image(image).build();
+        let opts = CreateImageOptionsBuilder::new().from_image(&with_tag(image)).build();
         self.docker
             .create_image(Some(opts), None, None)
             .try_collect::<Vec<_>>()
@@ -171,6 +181,14 @@ mod tests {
         let d = parse_device("/dev/video0:/dev/cam");
         assert_eq!(d.path_in_container.as_deref(), Some("/dev/cam"));
         assert_eq!(parse_device("/dev/x").path_on_host.as_deref(), Some("/dev/x"));
+    }
+
+    #[test]
+    fn untagged_images_pull_latest_only() {
+        assert_eq!(with_tag("debian"), "debian:latest");
+        assert_eq!(with_tag("localhost:5000/cam"), "localhost:5000/cam:latest");
+        assert_eq!(with_tag("ghcr.io/me/cam:1.0"), "ghcr.io/me/cam:1.0");
+        assert_eq!(with_tag("me/cam@sha256:abc"), "me/cam@sha256:abc");
     }
 
     #[test]
