@@ -2,7 +2,7 @@
 """Maintain the CamHub plugin registry.
 
   registry.py validate [--fetch]   check registry/plugins/*.yaml
-  registry.py catalog  [--fetch]   write PLUGINS.md from the registry
+  registry.py catalog  [--fetch]   write PLUGINS.md and index.json (what `camhub` reads)
 
 --fetch downloads each camera's manifest from its repository at the
 pinned ref, validates it and checks it against the registry entry. It needs
@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "plugins"
 ENTRY_SCHEMA = ROOT / "schema" / "registry-entry.schema.json"
 CATALOG = ROOT / "PLUGINS.md"
+INDEX = ROOT / "index.json"
 
 
 def load_entries() -> list[tuple[Path, dict]]:
@@ -140,15 +141,40 @@ def cell(text: str) -> str:
     return " ".join(text.split()).replace("|", "\\|")
 
 
-def cmd_catalog(fetch: bool) -> int:
-    rows = []
-    for path, entry in load_entries():
-        manifest = None
-        if fetch:
+def snapshot(entries: list[dict], previous: list[dict], fetch: bool) -> list[dict]:
+    """Each entry with its manifest, as published in index.json.
+
+    An unchanged entry keeps the manifest it was reviewed with, so moving a tag
+    later does not change what users get.
+    """
+    reviewed = {c["name"]: c for c in previous}
+    cameras = []
+    for entry in entries:
+        old = reviewed.get(entry["name"])
+        if old and (old["ref"], old["image"]) == (entry["ref"], entry["image"]):
+            manifest = old["manifest"]
+        elif fetch:
             try:
                 manifest = fetch_manifest(entry)
-            except (OSError, urllib.error.URLError, ValueError, yaml.YAMLError):
-                pass
+            except (OSError, urllib.error.URLError, ValueError, yaml.YAMLError) as exc:
+                print(f"warning: {entry['name']}: not indexed: {exc}")
+                continue
+            if check_manifest(entry, manifest):
+                print(f"warning: {entry['name']}: not indexed: its manifest is invalid")
+                continue
+        else:
+            continue
+        cameras.append({**entry, "manifest": manifest})
+    return cameras
+
+
+def cmd_catalog(fetch: bool) -> int:
+    previous = json.loads(INDEX.read_text()) if INDEX.is_file() else []
+    cameras = snapshot([entry for _, entry in load_entries()], previous, fetch)
+    INDEX.write_text(json.dumps(cameras, indent=2) + "\n")
+    rows = []
+    for entry in cameras:
+        manifest = entry["manifest"]
         source = f"[{entry['repository'].removeprefix('https://github.com/')}]({entry['repository']}/tree/{entry['ref']}) @ `{entry['ref']}`"
         rows.append(
             f"| `{entry['name']}` | {cell(entry['description'])} | {cell(', '.join(entry.get('hardware', [])) or '-')} "

@@ -59,5 +59,20 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("/dev:/dev", registry.permissions(extra))
 
 
+class SnapshotTest(unittest.TestCase):
+    def snapshot(self, entry, previous):
+        with mock.patch.object(registry, "fetch_manifest", return_value={**MANIFEST, "requires_privileged": True}):
+            return registry.snapshot([entry], previous, fetch=True)[0]["manifest"]
+
+    def test_unchanged_entry_keeps_the_reviewed_manifest(self):
+        previous = [{**ENTRY, "manifest": MANIFEST}]
+        self.assertNotIn("requires_privileged", self.snapshot(ENTRY, previous))
+
+    def test_changed_entry_is_fetched_again(self):
+        previous = [{**ENTRY, "manifest": MANIFEST}]
+        changed = {**ENTRY, "image": "ghcr.io/me/my-cam@sha256:" + "c" * 64}
+        self.assertIn("requires_privileged", self.snapshot(changed, previous))
+
+
 if __name__ == "__main__":
     unittest.main()
