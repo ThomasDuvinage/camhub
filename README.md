@@ -217,7 +217,8 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 | `src/device.rs`  | udev device to `DeviceInfo`                        |
 | `src/monitor.rs` | initial scan and the udev event loop               |
 | `src/logging.rs` | log file and terminal setup                        |
-| `src/docker.rs`  | Docker Engine API calls (bollard) for `docker:` rules |
+| `src/docker/`    | Docker Engine API calls (bollard)                  |
+| `src/naming.rs`  | container and compose project names                |
 | `src/runner.rs`  | starts and stops containers, tracks what is running |
 | `.devcontainer/` | development environment |
 | `docker/supervisor/` | image and compose file to run the supervisor in a container |

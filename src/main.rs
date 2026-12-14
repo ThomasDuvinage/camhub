@@ -3,6 +3,7 @@ mod device;
 mod docker;
 mod logging;
 mod monitor;
+mod naming;
 mod runner;
 
 use anyhow::Result;

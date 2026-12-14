@@ -1,7 +1,6 @@
-//! Talks to the Docker Engine API (through the `bollard` crate) for `docker:` rules.
+//! Creating and removing containers, for the supervisor.
 use anyhow::{Context, Result, bail};
 use bollard::{
-    Docker,
     errors::Error as BollardError,
     models::{ContainerCreateBody, DeviceMapping, DeviceRequest, HostConfig, PortBinding},
     query_parameters::{ListContainersOptionsBuilder, CreateContainerOptionsBuilder, CreateImageOptionsBuilder, RemoveContainerOptionsBuilder},
@@ -9,20 +8,14 @@ use bollard::{
 use futures_util::TryStreamExt;
 use std::collections::{BTreeSet, HashMap};
 
+use super::{COMPOSE_LABEL, Engine, MANAGED_LABEL};
 use crate::config::DockerRun;
-
-/// Put on every container we create, so leftovers of a killed run can be found.
-pub const MANAGED_LABEL: &str = "camhub.managed";
 
 /// What a previous run (killed before it could clean up) left behind.
 #[derive(Default)]
 pub struct Leftovers {
     pub containers: Vec<String>,
     pub compose_projects: BTreeSet<String>,
-}
-
-pub struct Engine {
-    docker: Docker,
 }
 
 /// "8080:80" or "8080:80/udp" -> ("80/udp", "8080")
@@ -98,12 +91,6 @@ fn is_not_found(e: &BollardError) -> bool {
 }
 
 impl Engine {
-    pub fn connect() -> Result<Engine> {
-        // Honors DOCKER_HOST, defaults to /var/run/docker.sock. Connects lazily.
-        let docker = Docker::connect_with_local_defaults().context("cannot set up Docker client")?;
-        Ok(Engine { docker })
-    }
-
     async fn ensure_image(&self, image: &str) -> Result<()> {
         if self.docker.inspect_image(image, None::<bollard::query_parameters::InspectImageOptions>).await.is_ok() {
             return Ok(());
@@ -140,7 +127,7 @@ impl Engine {
             let labels = c.labels.unwrap_or_default();
             if labels.contains_key(MANAGED_LABEL) {
                 found.containers.extend(c.id);
-            } else if let Some(project) = labels.get("com.docker.compose.project") {
+            } else if let Some(project) = labels.get(COMPOSE_LABEL) {
                 if project.starts_with("camhub-") {
                     found.compose_projects.insert(project.clone());
                 }
