@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176" viewBox="32 32 176 176">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb03a"/>
+      <stop offset=".5" stop-color="#ff5a36"/>
+      <stop offset="1" stop-color="#c2247a"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="176" height="176" rx="48" fill="url(#g)"/>
+  <!-- open ring: a lens, and the C of cam -->
+  <path d="M159.4 87.1A51 51 0 1 0 159.4 152.9" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="120" cy="120" r="19" fill="#fff"/>
+  <!-- the device plugging into the gap -->
+  <circle cx="171" cy="120" r="12" fill="#fff"/>
+</svg>

@@ -72,6 +72,7 @@ async fn serve(config: Config, port: u16, log_file: PathBuf) -> Result<()> {
         .route("/", get(|| async { Html(include_str!("../web/index.html")) }))
         .route("/style.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("../web/style.css")) }))
         .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../web/app.js")) }))
+        .route("/logo.svg", get(|| async { ([(header::CONTENT_TYPE, "image/svg+xml")], include_str!("../web/logo.svg")) }))
         .route("/api/cameras", get(api::cameras))
         .route("/api/cpu", get(api::cpu))
         .route("/api/gpus", get(api::gpus))

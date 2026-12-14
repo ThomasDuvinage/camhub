@@ -16,6 +16,7 @@
 body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
 header, main { max-width: 76rem; margin: 0 auto; padding: 0 1.25rem; }
 header { display: flex; align-items: center; justify-content: space-between; padding-top: 1.5rem; padding-bottom: 1rem; }
+.brand { display: flex; align-items: center; gap: .75rem; }
 h1 { margin: 0; font-size: 1.5rem; letter-spacing: -.02em; }
 h2, summary { margin: 0; font-size: 1rem; font-weight: 600; }
 p { margin: 0; }
