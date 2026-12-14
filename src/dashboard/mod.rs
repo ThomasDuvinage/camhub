@@ -1,5 +1,6 @@
 //! A read-only web page showing each camera next to the container it got.
 mod api;
+mod gpu;
 mod overview;
 
 use anyhow::{Context, Result};
@@ -11,6 +12,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::get,
 };
+use nvml_wrapper::Nvml;
 use std::{net::Ipv4Addr, path::PathBuf, sync::Arc};
 
 use crate::config::Config;
@@ -20,6 +22,8 @@ struct App {
     config: Config,
     engine: Engine,
     log_file: PathBuf,
+    /// Absent without the NVIDIA driver.
+    nvml: Option<Nvml>,
 }
 
 /// Is this `Host` header a name for the local machine?
@@ -40,12 +44,13 @@ async fn local_only(request: Request, next: Next) -> Response {
 }
 
 pub async fn serve(config: Config, port: u16, log_file: PathBuf) -> Result<()> {
-    let app = Arc::new(App { config, engine: Engine::connect()?, log_file });
+    let app = Arc::new(App { config, engine: Engine::connect()?, log_file, nvml: Nvml::init().ok() });
     let router = Router::new()
         .route("/", get(|| async { Html(include_str!("web/index.html")) }))
         .route("/style.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("web/style.css")) }))
         .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("web/app.js")) }))
         .route("/api/cameras", get(api::cameras))
+        .route("/api/gpus", get(api::gpus))
         .route("/api/containers/{id}/logs", get(api::logs))
         .route("/api/containers/{id}/usage", get(api::usage))
         .route("/api/supervisor-log", get(api::supervisor_log))

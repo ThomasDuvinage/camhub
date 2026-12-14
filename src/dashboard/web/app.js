@@ -23,17 +23,35 @@ function setLog(pre, text) {
   if (atEnd) pre.scrollTop = pre.scrollHeight;
 }
 
+const mib = b => (b / 1048576).toFixed(0) + " MiB";
+
+async function showGpus() {
+  const gpus = JSON.parse(await fetchText("api/gpus"));
+  $("gpus").textContent = gpus.map(g =>
+    [g.name,
+     g.percent != null && `${g.percent} % busy`,
+     `memory ${mib(g.memory_bytes)} of ${mib(g.memory_total_bytes)}`,
+     g.temperature != null && `${g.temperature} °C`].filter(Boolean).join(" · ")).join("\n");
+}
+
+// "-" when the camera has nothing to do with a GPU.
+function gpuText(c, gpu) {
+  if (gpu) return mib(gpu.memory_bytes) + (gpu.percent != null ? ` · ${gpu.percent} %` : "");
+  return c?.gpu_requested ? "requested" : "-";
+}
+
 async function showRows() {
   const rows = JSON.parse(await fetchText("api/cameras"));
   const body = $("rows");
   body.replaceChildren();
-  for (const { rule, camera: cam, container: c, problem } of rows) {
+  for (const { rule, camera: cam, container: c, problem, gpu } of rows) {
     const tr = body.insertRow();
     cell(tr, rule ?? "-");
     cell(tr, cam ? cam.devnode : "-", cam && `${cam.vendor_id}:${cam.product_id} ${cam.serial}`);
     cell(tr, c ? c.name : "-", c?.image);
     cell(tr, c ? c.state : "-", c?.status);
     cell(tr, c?.ports.join(", ") || "-");
+    cell(tr, gpuText(c, gpu));
     cell(tr, problem ?? "ok", null, problem ? "bad" : "good");
     if (!c) continue;
     tr.className = c.id === selected ? "pick selected" : "pick";
@@ -55,7 +73,6 @@ async function showDetail(rows) {
   if (!running) { $("usage").textContent = "Not running."; return; }
   const u = JSON.parse(await fetchText(`api/containers/${id}/usage`));
   if (id !== selected) return;
-  const mib = b => (b / 1048576).toFixed(0) + " MiB";
   $("usage").textContent = `CPU ${u.cpu_percent.toFixed(1)} % · memory ${mib(u.memory_bytes)} of ${mib(u.memory_limit_bytes)}`;
 }
 
@@ -67,6 +84,7 @@ const refresh = {
     this.busy = true;
     clearTimeout(this.timer);
     try {
+      await showGpus();
       const rows = await showRows();
       await showDetail(rows);
       setLog($("supervisor"), await fetchText("api/supervisor-log").catch(e => e.message));

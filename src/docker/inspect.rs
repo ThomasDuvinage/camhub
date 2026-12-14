@@ -27,6 +27,8 @@ pub struct CameraContainer {
     pub oom_killed: bool,
     /// Published TCP ports on the host.
     pub ports: Vec<u16>,
+    /// Created with `--gpus` or a compose GPU reservation.
+    pub gpu_requested: bool,
 }
 
 #[derive(Serialize)]
@@ -79,6 +81,9 @@ impl Engine {
             // It may vanish between the two calls (camera unplugged).
             let Ok(details) = self.docker.inspect_container(&id, None).await else { continue };
             let state = details.state.unwrap_or_default();
+            let gpu_requested = details.host_config.is_some_and(|h| {
+                h.device_requests.is_some_and(|r| !r.is_empty()) || h.runtime.as_deref() == Some("nvidia")
+            });
             let mut ports: Vec<u16> = c.ports.unwrap_or_default().iter().filter_map(|p| p.public_port).collect();
             ports.sort_unstable();
             ports.dedup(); // listed once for IPv4 and once for IPv6
@@ -93,6 +98,7 @@ impl Engine {
                 exit_code: state.exit_code.unwrap_or(0),
                 oom_killed: state.oom_killed.unwrap_or(false),
                 ports,
+                gpu_requested,
             });
         }
         found.sort_by(|a, b| a.name.cmp(&b.name));
@@ -104,6 +110,14 @@ impl Engine {
         let opts = LogsOptionsBuilder::new().stdout(true).stderr(true).timestamps(true).tail(&lines.to_string()).build();
         let chunks: Vec<_> = self.docker.logs(id, Some(opts)).try_collect().await.context("read logs")?;
         Ok(chunks.iter().map(ToString::to_string).collect())
+    }
+
+    /// Host PIDs of a running container's processes.
+    pub async fn pids(&self, id: &str) -> Result<Vec<u32>> {
+        let top = self.docker.top_processes(id, None).await.context("list processes")?;
+        let column = top.titles.unwrap_or_default().iter().position(|t| t == "PID").context("no PID column")?;
+        let processes = top.processes.unwrap_or_default();
+        Ok(processes.iter().filter_map(|p| p.get(column)?.parse().ok()).collect())
     }
 
     /// CPU and memory of a running container. Takes about a second.

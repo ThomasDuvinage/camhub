@@ -10,3 +10,4 @@ small { opacity: .7; display: block; }
 .bad { color: var(--bad); font-weight: 600; } .good { color: var(--good); }
 pre { background: #8881; padding: .8rem; max-height: 22rem; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 #error { color: var(--bad); }
+#gpus { white-space: pre-line; }

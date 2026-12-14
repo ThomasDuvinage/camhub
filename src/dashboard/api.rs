@@ -13,6 +13,7 @@ use std::{
 };
 
 use super::App;
+use super::gpu::{self, Gpu};
 use super::overview::{Row, overview};
 use crate::docker::CameraContainer;
 use crate::monitor;
@@ -35,7 +36,26 @@ impl<E: Into<anyhow::Error>> From<E> for Failure {
 pub async fn cameras(State(app): State<Arc<App>>) -> Result<Json<Vec<Row>>, Failure> {
     let containers = app.engine.camera_containers().await?;
     let devices = tokio::task::spawn_blocking(monitor::enumerate).await??;
-    Ok(Json(overview(&app.config, &devices, containers)))
+    let mut rows = overview(&app.config, &devices, containers);
+    if let Some(nvml) = &app.nvml {
+        let processes = gpu::snapshot(nvml).processes;
+        for row in &mut rows {
+            let Some(c) = row.container.as_ref().filter(|c| c.state == "running") else { continue };
+            // It may have just stopped.
+            let Ok(pids) = app.engine.pids(&c.id).await else { continue };
+            row.gpu = gpu::share(&processes, &pids);
+            // It has probably fallen back to the CPU.
+            if c.gpu_requested && row.gpu.is_none() && row.problem.is_none() {
+                row.problem = Some("has a GPU but is not using it".into());
+            }
+        }
+    }
+    Ok(Json(rows))
+}
+
+/// The machine's GPUs; empty without the NVIDIA driver.
+pub async fn gpus(State(app): State<Arc<App>>) -> Json<Vec<Gpu>> {
+    Json(app.nvml.as_ref().map(|nvml| gpu::snapshot(nvml).gpus).unwrap_or_default())
 }
 
 /// Only the supervisor's containers can be inspected, not the host's others.

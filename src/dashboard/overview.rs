@@ -1,6 +1,7 @@
 //! Pairs plugged-in cameras with containers, the way the supervisor would.
 use serde::Serialize;
 
+use super::gpu::Share;
 use crate::config::Config;
 use crate::device::DeviceInfo;
 use crate::docker::CameraContainer;
@@ -11,9 +12,11 @@ use crate::naming::instance_name;
 pub struct Row {
     rule: Option<String>,
     camera: Option<Camera>,
-    container: Option<CameraContainer>,
+    pub container: Option<CameraContainer>,
     /// What looks wrong, if anything.
-    problem: Option<String>,
+    pub problem: Option<String>,
+    /// Filled in afterwards, if the container has processes on a GPU.
+    pub gpu: Option<Share>,
 }
 
 #[derive(Serialize)]
@@ -65,7 +68,7 @@ pub fn overview(config: &Config, devices: &[DeviceInfo], containers: Vec<CameraC
             })
         };
         let Some((dev, rule)) = claim else {
-            rows.push(Row { rule: None, camera: camera(), container: None, problem: Some("no rule matches".into()) });
+            rows.push(Row { rule: None, camera: camera(), container: None, problem: Some("no rule matches".into()), gpu: None });
             continue;
         };
         let instance = instance_name(&rule.name, dev);
@@ -73,17 +76,17 @@ pub fn overview(config: &Config, devices: &[DeviceInfo], containers: Vec<CameraC
         unclaimed = rest;
         if mine.is_empty() {
             let problem = Some("no container: is the supervisor running? See its log.".into());
-            rows.push(Row { rule: Some(rule.name.clone()), camera: camera(), container: None, problem });
+            rows.push(Row { rule: Some(rule.name.clone()), camera: camera(), container: None, problem, gpu: None });
         }
         // A compose project may have several services.
         for c in mine {
             let problem = container_problem(&c);
-            rows.push(Row { rule: Some(rule.name.clone()), camera: camera(), container: Some(c), problem });
+            rows.push(Row { rule: Some(rule.name.clone()), camera: camera(), container: Some(c), problem, gpu: None });
         }
     }
     for c in unclaimed {
         let problem = Some("no plugged-in camera for this container".into());
-        rows.push(Row { rule: None, camera: None, container: Some(c), problem });
+        rows.push(Row { rule: None, camera: None, container: Some(c), problem, gpu: None });
     }
     rows
 }
@@ -119,6 +122,7 @@ mod tests {
             exit_code: 1,
             oom_killed: false,
             ports: vec![],
+            gpu_requested: false,
         }
     }
 
