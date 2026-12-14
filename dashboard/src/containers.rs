@@ -7,7 +7,12 @@ use bollard::{
 use futures_util::TryStreamExt;
 use serde::Serialize;
 
-use super::{COMPOSE_LABEL, Engine, MANAGED_LABEL};
+use bollard::Docker;
+use camhub_supervisor::docker::{COMPOSE_LABEL, MANAGED_LABEL};
+
+pub struct Containers {
+    docker: Docker,
+}
 
 /// A container the supervisor created, running or not.
 #[derive(Debug, Clone, Serialize)]
@@ -64,7 +69,13 @@ fn usage(s: &ContainerStatsResponse) -> Usage {
     }
 }
 
-impl Engine {
+impl Containers {
+    pub fn connect() -> Result<Containers> {
+        // Honors DOCKER_HOST, defaults to /var/run/docker.sock. Connects lazily.
+        let docker = Docker::connect_with_local_defaults().context("cannot set up Docker client")?;
+        Ok(Containers { docker })
+    }
+
     /// Everything the supervisor started, sorted by name.
     pub async fn camera_containers(&self) -> Result<Vec<CameraContainer>> {
         let opts = ListContainersOptionsBuilder::new().all(true).build();

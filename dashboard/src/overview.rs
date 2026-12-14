@@ -1,11 +1,9 @@
 //! Pairs plugged-in cameras with containers, the way the supervisor would.
 use serde::Serialize;
 
-use super::gpu::Share;
-use crate::config::Config;
-use crate::device::DeviceInfo;
-use crate::docker::CameraContainer;
-use crate::naming::instance_name;
+use crate::gpu::Share;
+use crate::containers::CameraContainer;
+use camhub_supervisor::{config::Config, device::DeviceInfo, naming::instance_name};
 
 /// One line of the page: a camera, a container, or both.
 #[derive(Serialize)]
@@ -128,7 +126,7 @@ mod tests {
 
     #[test]
     fn pairs_cameras_with_containers() {
-        let config = Config::load(Path::new("config/cameras.yaml")).unwrap();
+        let config = Config::load(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../config/cameras.yaml"))).unwrap();
         let devices = [
             dev("/usb/hub", "usb", "1d6b"), // not a camera
             dev("/usb/1", "usb", "046d"),

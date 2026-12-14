@@ -1,12 +1,3 @@
-mod config;
-mod dashboard;
-mod device;
-mod docker;
-mod logging;
-mod monitor;
-mod naming;
-mod runner;
-
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::{
@@ -14,10 +5,9 @@ use std::{
     sync::{atomic::{AtomicBool, Ordering}, Arc},
 };
 
-use config::Config;
+use camhub_supervisor::{config::Config, logging, monitor, runner::Runner};
 use tokio::signal::unix::{signal, SignalKind};
 use monitor::Event;
-use runner::Runner;
 
 #[derive(Parser)]
 #[command(about = "Start/stop Docker containers when cameras are plugged/unplugged")]
@@ -47,17 +37,6 @@ enum Command {
     },
     /// List connected cameras (handy to fill in the config)
     List,
-    /// Web page showing the cameras and their containers (read-only)
-    Dashboard {
-        #[arg(short, long, default_value = "config/cameras.yaml")]
-        config: PathBuf,
-        /// Port to serve on, on localhost only
-        #[arg(short, long, default_value_t = 7878)]
-        port: u16,
-        /// The supervisor's log file. Default: <temp dir>/camhub-supervisor.log
-        #[arg(long, env = "CAMHUB_LOG_FILE")]
-        log_file: Option<PathBuf>,
-    },
 }
 
 #[tokio::main]
@@ -76,10 +55,6 @@ async fn main() -> Result<()> {
                 }
             }
             Ok(())
-        }
-        Command::Dashboard { config, port, log_file } => {
-            let log_file = log_file.unwrap_or_else(logging::default_path);
-            dashboard::serve(Config::load(&config)?, port, log_file).await
         }
         Command::Run { config, dry_run, log_file, log_level, keep_leftovers } => {
             let log_file = log_file.unwrap_or_else(logging::default_path);

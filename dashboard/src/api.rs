@@ -12,12 +12,12 @@ use std::{
     sync::Arc,
 };
 
-use super::App;
-use super::cpu::{self, Cpu};
-use super::gpu::{self, Gpu};
-use super::overview::{Row, overview};
-use crate::docker::CameraContainer;
-use crate::monitor;
+use crate::App;
+use crate::cpu::{self, Cpu};
+use crate::gpu::{self, Gpu};
+use crate::overview::{Row, overview};
+use crate::containers::CameraContainer;
+use camhub_supervisor::monitor;
 
 /// Errors are shown on the page, so send their text.
 pub struct Failure(anyhow::Error);
@@ -35,7 +35,7 @@ impl<E: Into<anyhow::Error>> From<E> for Failure {
 }
 
 pub async fn cameras(State(app): State<Arc<App>>) -> Result<Json<Vec<Row>>, Failure> {
-    let containers = app.engine.camera_containers().await?;
+    let containers = app.containers.camera_containers().await?;
     let devices = tokio::task::spawn_blocking(monitor::enumerate).await??;
     let mut rows = overview(&app.config, &devices, containers);
     if let Some(nvml) = &app.nvml {
@@ -43,7 +43,7 @@ pub async fn cameras(State(app): State<Arc<App>>) -> Result<Json<Vec<Row>>, Fail
         for row in &mut rows {
             let Some(c) = row.container.as_ref().filter(|c| c.state == "running") else { continue };
             // It may have just stopped.
-            let Ok(pids) = app.engine.pids(&c.id).await else { continue };
+            let Ok(pids) = app.containers.pids(&c.id).await else { continue };
             row.gpu = gpu::share(&processes, &pids);
             // It has probably fallen back to the CPU.
             if c.gpu_requested && row.gpu.is_none() && row.problem.is_none() {
@@ -65,18 +65,18 @@ pub async fn gpus(State(app): State<Arc<App>>) -> Json<Vec<Gpu>> {
 
 /// Only the supervisor's containers can be inspected, not the host's others.
 async fn camera_container(app: &App, id: &str) -> Result<CameraContainer, Response> {
-    let all = app.engine.camera_containers().await.map_err(|e| Failure(e).into_response())?;
+    let all = app.containers.camera_containers().await.map_err(|e| Failure(e).into_response())?;
     all.into_iter().find(|c| c.id == id).ok_or_else(|| (StatusCode::NOT_FOUND, "no such camera container").into_response())
 }
 
 pub async fn logs(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String>) -> Result<Response, Response> {
     let c = camera_container(&app, &id).await?;
-    Ok(app.engine.logs(&c.id, 300).await.map_err(|e| Failure(e).into_response())?.into_response())
+    Ok(app.containers.logs(&c.id, 300).await.map_err(|e| Failure(e).into_response())?.into_response())
 }
 
 pub async fn usage(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String>) -> Result<Response, Response> {
     let c = camera_container(&app, &id).await?;
-    Ok(Json(app.engine.usage(&c.id).await.map_err(|e| Failure(e).into_response())?).into_response())
+    Ok(Json(app.containers.usage(&c.id).await.map_err(|e| Failure(e).into_response())?).into_response())
 }
 
 /// The end of a text file, starting at a line boundary.

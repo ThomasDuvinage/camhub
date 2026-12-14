@@ -1,5 +1,6 @@
 //! A read-only web page showing each camera next to the container it got.
 mod api;
+mod containers;
 mod cpu;
 mod gpu;
 mod overview;
@@ -16,12 +17,13 @@ use axum::{
 use nvml_wrapper::Nvml;
 use std::{net::Ipv4Addr, path::PathBuf, sync::Arc};
 
-use crate::config::Config;
-use crate::docker::Engine;
+use camhub_supervisor::{config::Config, logging};
+use clap::Parser;
+use containers::Containers;
 
 struct App {
     config: Config,
-    engine: Engine,
+    containers: Containers,
     log_file: PathBuf,
     /// Absent without the NVIDIA driver.
     nvml: Option<Nvml>,
@@ -44,12 +46,32 @@ async fn local_only(request: Request, next: Next) -> Response {
     }
 }
 
-pub async fn serve(config: Config, port: u16, log_file: PathBuf) -> Result<()> {
-    let app = Arc::new(App { config, engine: Engine::connect()?, log_file, nvml: Nvml::init().ok() });
+/// Web page showing the cameras and their containers (read-only)
+#[derive(Parser)]
+struct Cli {
+    #[arg(short, long, default_value = "config/cameras.yaml")]
+    config: PathBuf,
+    /// Port to serve on, on localhost only
+    #[arg(short, long, default_value_t = 7878)]
+    port: u16,
+    /// The supervisor's log file. Default: <temp dir>/camhub-supervisor.log
+    #[arg(long, env = "CAMHUB_LOG_FILE")]
+    log_file: Option<PathBuf>,
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let cli = Cli::parse();
+    let log_file = cli.log_file.unwrap_or_else(logging::default_path);
+    serve(Config::load(&cli.config)?, cli.port, log_file).await
+}
+
+async fn serve(config: Config, port: u16, log_file: PathBuf) -> Result<()> {
+    let app = Arc::new(App { config, containers: Containers::connect()?, log_file, nvml: Nvml::init().ok() });
     let router = Router::new()
-        .route("/", get(|| async { Html(include_str!("web/index.html")) }))
-        .route("/style.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("web/style.css")) }))
-        .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("web/app.js")) }))
+        .route("/", get(|| async { Html(include_str!("../web/index.html")) }))
+        .route("/style.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("../web/style.css")) }))
+        .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../web/app.js")) }))
         .route("/api/cameras", get(api::cameras))
         .route("/api/cpu", get(api::cpu))
         .route("/api/gpus", get(api::gpus))

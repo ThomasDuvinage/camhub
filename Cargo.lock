@@ -187,16 +187,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
-name = "camhub-supervisor"
+name = "camhub-dashboard"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
  "bollard",
+ "camhub-supervisor",
+ "clap",
+ "futures-util",
+ "nvml-wrapper",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "camhub-supervisor"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bollard",
  "clap",
  "futures-util",
  "libc",
- "nvml-wrapper",
  "serde",
  "serde_yaml_ng",
  "tokio",

@@ -27,16 +27,16 @@ Each container or compose project is named `camhub-<rule name>-<serial or short 
 cargo run -- list                        # show connected cameras and their IDs
 cargo run -- run --dry-run               # print docker commands without executing them
 cargo run -- run -c config/cameras.yaml  # real run
-cargo run -- dashboard                   # web page on http://localhost:7878
-cargo run -- dashboard --port 9000       # same, on another port
-cargo test                               # unit tests
+cargo run -p camhub-dashboard            # dashboard on http://localhost:7878
+cargo run -p camhub-dashboard -- --port 9000   # same, on another port
+cargo test --workspace                   # unit tests
 ```
 
 Use `list` to find the `vendor_id`, `product_id` and `serial` values for your config.
 
 ## Dashboard
 
-`cargo run -- dashboard` serves a page on <http://localhost:7878> (`--port` picks another port) that lists each connected camera with the container it got, what looks wrong, the container's logs, CPU and memory, and the supervisor's log. It shows the machine's CPU load and each container's (where 100 % is one core). For a running camera that streams like [the webcam image](docker/webcam_docker/stream_server.py) (JPEG frames over a WebSocket on its published port), it can show the video. With an NVIDIA driver it also shows the GPUs and each camera's GPU memory (and load, where the driver reports it), and flags a container that was given a GPU but is not using it. That needs the dashboard to run on the host, not in the supervisor's container. Run it next to the supervisor, with the same `--config` (and `--log-file`, if you changed it).
+The dashboard is a separate program in [dashboard/](dashboard/). `cargo run -p camhub-dashboard` serves a page on <http://localhost:7878> (add `-- --port 9000` for another port) that lists each connected camera with the container it got, what looks wrong, the container's logs, CPU and memory, and the supervisor's log. It shows the machine's CPU load and each container's (where 100 % is one core). For a running camera that streams like [the webcam image](docker/webcam_docker/stream_server.py) (JPEG frames over a WebSocket on its published port), it can show the video. With an NVIDIA driver it also shows the GPUs and each camera's GPU memory (and load, where the driver reports it), and flags a container that was given a GPU but is not using it. That needs the dashboard to run on the host, not in the supervisor's container. Run it next to the supervisor, with the same `--config` (and `--log-file`, if you changed it).
 
 It cannot start, stop or change anything, but it has no password, so it only listens on localhost. To reach it from another computer, use an SSH tunnel: `ssh -L 7878:localhost:7878 <host>`. For video, forward the camera ports as well (another `-L` for each).
 
@@ -227,7 +227,8 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 | `src/logging.rs` | log file and terminal setup                        |
 | `src/docker/`    | Docker Engine API calls (bollard)                  |
 | `src/naming.rs`  | container and compose project names                |
-| `src/dashboard/` | the `dashboard` web page (`web/` holds its HTML, CSS and JavaScript) |
+| `src/lib.rs`     | the modules above, as a library the dashboard uses |
+| `dashboard/`     | the `camhub-dashboard` program (`web/` holds its HTML, CSS and JavaScript) |
 | `src/runner.rs`  | starts and stops containers, tracks what is running |
 | `.devcontainer/` | development environment |
 | `docker/supervisor/` | image and compose file to run the supervisor in a container |
