@@ -1,10 +1,3 @@
-mod config;
-mod device;
-mod docker;
-mod logging;
-mod monitor;
-mod runner;
-
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::{
@@ -12,10 +5,9 @@ use std::{
     sync::{atomic::{AtomicBool, Ordering}, Arc},
 };
 
-use config::Config;
+use camhub_supervisor::{config::Config, logging, monitor, runner::Runner};
 use tokio::signal::unix::{signal, SignalKind};
 use monitor::Event;
-use runner::Runner;
 
 #[derive(Parser)]
 #[command(about = "Start/stop Docker containers when cameras are plugged/unplugged")]

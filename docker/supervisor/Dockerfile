@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src src
+# A workspace member: cargo needs its manifest and sources, but doesn't build it.
+COPY dashboard dashboard
 RUN cargo build --release --locked
 
 FROM debian:trixie-slim

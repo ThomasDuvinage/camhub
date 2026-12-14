@@ -7,6 +7,7 @@ use tokio::process::Command;
 use crate::config::{Action, CameraEntry, DockerRun};
 use crate::docker::Engine;
 use crate::device::DeviceInfo;
+use crate::naming::instance_name;
 
 /// How often to say that a silent command is still running.
 const HEARTBEAT: Duration = Duration::from_secs(15);
@@ -71,20 +72,6 @@ fn uses_port(entry: &CameraEntry) -> bool {
         }
         Action::Compose(c) => c.env.values().any(has),
     }
-}
-
-/// Docker names allow only [a-zA-Z0-9_.-].
-fn sanitize(s: &str) -> String {
-    s.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
-        .collect()
-}
-
-fn short_hash(s: &str) -> String {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    let mut h = DefaultHasher::new();
-    s.hash(&mut h);
-    format!("{:08x}", h.finish() as u32)
 }
 
 impl Runner {
@@ -162,14 +149,7 @@ impl Runner {
         if !self.claimed.insert(dev.physical.clone()) {
             return Ok(()); // this camera is already handled by an earlier event/rule
         }
-        // Unique per physical device. Some cheap cameras all report the same
-        // serial, so the USB position is always part of the name.
-        let mut id = short_hash(&dev.physical);
-        if !dev.serial.is_empty() {
-            id = format!("{}-{id}", sanitize(&dev.serial));
-        }
-        // Lowercase: compose project names must be.
-        let unique = format!("camhub-{}-{}", sanitize(&entry.name), id).to_lowercase();
+        let unique = instance_name(&entry.name, dev);
 
         let port = if uses_port(entry) {
             match self.alloc_port(&dev.physical) {
