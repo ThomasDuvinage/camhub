@@ -59,7 +59,8 @@
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/idPair"
-      }
+      },
+      "uniqueItems": true
     },
     "runtime_type": {
       "const": "docker"
