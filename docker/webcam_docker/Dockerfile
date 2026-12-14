@@ -6,6 +6,7 @@ FROM debian:trixie-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3-gi \
+        gir1.2-gstreamer-1.0 \
         python3-opencv \
         python3-numpy \
         python3-websockets \
