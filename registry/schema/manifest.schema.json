@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/ThomasDuvinage/camhub-rust/schema/manifest.schema.json",
+  "$id": "https://github.com/ThomasDuvinage/camhub/blob/master/registry/schema/manifest.schema.json",
   "title": "CamHub camera manifest",
   "description": "Schema for a camera repository's manifest.yaml.",
   "type": "object",

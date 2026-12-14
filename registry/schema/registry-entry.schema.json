@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/ThomasDuvinage/camhub-rust/schema/registry-entry.schema.json",
+  "$id": "https://github.com/ThomasDuvinage/camhub/blob/master/registry/schema/registry-entry.schema.json",
   "title": "CamHub registry entry",
   "description": "One file per camera in registry/plugins/<name>.yaml. The camera container lives in its author's repository.",
   "type": "object",

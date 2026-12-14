@@ -13,7 +13,7 @@ inputs:
     default: "."
   registry:
     description: Repository that holds the registry, owner/name.
-    default: ThomasDuvinage/camhub-rust
+    default: ThomasDuvinage/camhub
   registry-branch:
     description: Branch that pull requests target.
     default: master

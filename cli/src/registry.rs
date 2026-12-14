@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const DEFAULT_URL: &str =
-    "https://raw.githubusercontent.com/ThomasDuvinage/camhub-rust/master/registry/index.json";
+    "https://raw.githubusercontent.com/ThomasDuvinage/camhub/master/registry/index.json";
 
 #[derive(Debug, Deserialize)]
 pub struct Camera {

@@ -11,7 +11,7 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
-      - uses: ThomasDuvinage/camhub-rust/actions/validate-plugin@v1
+      - uses: ThomasDuvinage/camhub/actions/validate-plugin@v1
         with:
           build: "false"
       - uses: docker/login-action@v4
@@ -32,6 +32,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
       - id: image
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"   # image names are lowercase
-      - uses: ThomasDuvinage/camhub-rust/actions/submit-plugin@v1
+      - uses: ThomasDuvinage/camhub/actions/submit-plugin@v1
         with:
           image: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
