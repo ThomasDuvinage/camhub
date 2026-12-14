@@ -1,0 +1,7 @@
+name: realsense_d415
+description: Intel RealSense D415 depth camera, published as ROS 2 topics from a Docker
+  container.
+author: Thomas Duvinage
+repository: https://github.com/ThomasDuvinage/camhub-realsense-d415
+ref: v0.1.1
+image: ghcr.io/thomasduvinage/camhub-realsense-d415@sha256:610e9a19cb1273fb29641fca433e9bfe7ccedd296187c0fb26430a043f04e776
