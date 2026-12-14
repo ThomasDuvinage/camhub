@@ -50,7 +50,8 @@ It uses the host's network, udev database and Docker daemon, so a real `run` in 
 The supervisor can run in a container itself, so the host only needs Docker (no Rust or `libudev-dev`). Camera containers are started on the host's daemon, next to the supervisor's, not inside it. Run these from the repository root:
 
 ```bash
-docker compose -f docker/supervisor/docker-compose.yml up -d --build       # build and start
+docker compose -f docker/supervisor/docker-compose.yml up -d               # pull (or build) and start
+docker compose -f docker/supervisor/docker-compose.yml up -d --build       # build from source and start
 docker compose -f docker/supervisor/docker-compose.yml logs -f             # follow the log
 docker compose -f docker/supervisor/docker-compose.yml stop                # stop it and the camera containers
 docker compose -f docker/supervisor/docker-compose.yml run --rm supervisor list
@@ -74,6 +75,12 @@ It needs neither `privileged` nor `/dev`: the supervisor passes device paths to 
 - Relative bind mounts (`./data:/data`) in a camera's compose file don't work: the path is resolved inside the supervisor container but looked up on the host. Use absolute host paths or named volumes.
 - Access to the Docker socket amounts to root on the host.
 - Don't run it together with a supervisor started by `cargo run`.
+
+## Images
+
+[CI](.github/workflows/ci.yml) publishes `camhub-supervisor` and `camhub-webcam-stream` to `ghcr.io/thomasduvinage/` (amd64 and arm64): `latest` from the default branch, `X.Y.Z` from `vX.Y.Z` tags. The RealSense image is released from [camhub-realsense-d415](https://github.com/ThomasDuvinage/camhub-realsense-d415).
+
+A missing image is pulled when its camera is plugged in; `compose:` rules build it if the pull fails. No registry credentials are passed for `docker:` rules, so their images must be public. Images already present are not updated: run `docker pull` for that.
 
 ## Logging
 
@@ -102,7 +109,7 @@ cameras:
       product_id: "0ad3"
       serial: "1234"            # optional
     docker:                     # action 1: docker run
-      image: camhub/realsense:latest
+      image: ghcr.io/thomasduvinage/camhub-realsense-d415:0.1.0
       devices: ["{devnode}"]    # host[:container] device paths
       ports: ["{port}:8080"]    # host:container[/udp]
       privileged: true

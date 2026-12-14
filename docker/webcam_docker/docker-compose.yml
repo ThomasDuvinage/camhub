@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: camhub/webcam-stream:latest
+    image: ghcr.io/thomasduvinage/camhub-webcam-stream:latest
     # privileged gives the container access to all host /dev/video* nodes without
     # having to enumerate them — and avoids compose failing when the device path
     # does not exist at startup time.

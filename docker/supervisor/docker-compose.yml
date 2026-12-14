@@ -7,7 +7,7 @@ services:
     build:
       context: ../..
       dockerfile: docker/supervisor/Dockerfile
-    image: camhub/supervisor:latest
+    image: ghcr.io/thomasduvinage/camhub-supervisor:latest
     # udev events are only delivered in the host's network namespace. It also
     # makes the free-port check for {port} look at the host's ports.
     network_mode: host
