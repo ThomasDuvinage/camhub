@@ -1,5 +1,8 @@
 //! Talks to the Docker Engine API (through the `bollard` crate).
+mod inspect;
 mod lifecycle;
+
+pub use inspect::CameraContainer;
 
 use anyhow::{Context, Result};
 use bollard::Docker;

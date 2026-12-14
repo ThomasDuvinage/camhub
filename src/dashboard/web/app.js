@@ -1,0 +1,82 @@
+const $ = id => document.getElementById(id);
+let selected = null; // container id
+
+async function fetchText(url) {
+  const r = await fetch(url);
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || r.statusText);
+  return text;
+}
+
+// Text only, never innerHTML: names and logs come from devices and containers.
+function cell(tr, main, sub, cls) {
+  const td = tr.insertCell();
+  td.textContent = main;
+  if (cls) td.className = cls;
+  if (sub) td.appendChild(document.createElement("small")).textContent = sub;
+}
+
+// Follow new lines unless the reader has scrolled up.
+function setLog(pre, text) {
+  const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 5;
+  pre.textContent = text;
+  if (atEnd) pre.scrollTop = pre.scrollHeight;
+}
+
+async function showRows() {
+  const rows = JSON.parse(await fetchText("api/cameras"));
+  const body = $("rows");
+  body.replaceChildren();
+  for (const { rule, camera: cam, container: c, problem } of rows) {
+    const tr = body.insertRow();
+    cell(tr, rule ?? "-");
+    cell(tr, cam ? cam.devnode : "-", cam && `${cam.vendor_id}:${cam.product_id} ${cam.serial}`);
+    cell(tr, c ? c.name : "-", c?.image);
+    cell(tr, c ? c.state : "-", c?.status);
+    cell(tr, c?.ports.join(", ") || "-");
+    cell(tr, problem ?? "ok", null, problem ? "bad" : "good");
+    if (!c) continue;
+    tr.className = c.id === selected ? "pick selected" : "pick";
+    tr.onclick = () => { selected = c.id; $("title").textContent = c.name; $("log").textContent = $("usage").textContent = "loading…"; refresh.now(); };
+  }
+  if (!rows.length) cell(body.insertRow(), "No camera plugged in and no camera container.");
+  if (selected && !rows.some(r => r.container?.id === selected)) selected = null;
+  $("detail").hidden = !selected;
+  return rows;
+}
+
+async function showDetail(rows) {
+  const id = selected;
+  if (!id) return;
+  const running = rows.some(r => r.container?.id === id && r.container.state === "running");
+  const log = await fetchText(`api/containers/${id}/logs`);
+  if (id !== selected) return;
+  setLog($("log"), log || "(no output)");
+  if (!running) { $("usage").textContent = "Not running."; return; }
+  const u = JSON.parse(await fetchText(`api/containers/${id}/usage`));
+  if (id !== selected) return;
+  const mib = b => (b / 1048576).toFixed(0) + " MiB";
+  $("usage").textContent = `CPU ${u.cpu_percent.toFixed(1)} % · memory ${mib(u.memory_bytes)} of ${mib(u.memory_limit_bytes)}`;
+}
+
+// One request chain at a time, restarted 2 s after it ends.
+const refresh = {
+  busy: false, again: false, timer: 0,
+  async now() {
+    if (this.busy) { this.again = true; return; }
+    this.busy = true;
+    clearTimeout(this.timer);
+    try {
+      const rows = await showRows();
+      await showDetail(rows);
+      setLog($("supervisor"), await fetchText("api/supervisor-log").catch(e => e.message));
+      $("error").textContent = "";
+    } catch (e) {
+      $("error").textContent = e.message;
+    }
+    this.busy = false;
+    this.timer = setTimeout(() => this.now(), this.again ? 0 : 2000);
+    this.again = false;
+  },
+};
+refresh.now();

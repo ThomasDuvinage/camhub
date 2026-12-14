@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.105"
+axum = "0.8.9"
 bollard = "0.22.0"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 futures-util = "0.3.34"

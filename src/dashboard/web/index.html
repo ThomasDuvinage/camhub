@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>camhub dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>camhub cameras</h1>
+<p id="error"></p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Rule</th><th>Camera</th><th>Container</th><th>State</th><th>Port</th><th>Health</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+
+<section id="detail" hidden>
+  <h2 id="title"></h2>
+  <p id="usage"></p>
+  <pre id="log"></pre>
+</section>
+
+<h2>Supervisor log</h2>
+<pre id="supervisor"></pre>
+
+<script src="app.js"></script>
+</body>
+</html>
