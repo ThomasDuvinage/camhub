@@ -78,6 +78,73 @@ cameras:
 
 Rules are checked in order and the first match wins, so put specific rules before wildcard ones.
 
+### Identical cameras
+
+Vendor and product IDs are the same for two cameras of one model. Every matching camera still gets its own container and `{port}`, but to give each one its own rule, add one of these to `match`. Put these rules before wildcard ones.
+
+| Field       | Identifies                      | Use when                                                        |
+| ----------- | ------------------------------- | --------------------------------------------------------------- |
+| `serial`    | the camera itself               | `list` shows a serial that differs between your cameras         |
+| `usb_port`  | the USB socket it is plugged in | no usable serial; keep each camera in its socket                |
+| `udev_name` | whatever your udev rule decides | you want custom logic, or a stable `/dev` name for other tools  |
+
+#### By USB port (no system setup)
+
+Run `cargo run -- list` and copy `usb_port`:
+
+```yaml
+cameras:
+  - name: cam_left
+    match: { connection_type: v4l2, vendor_id: "046d", product_id: "08e5", usb_port: "pci-0000:00:14.0-usb-0:1.4" }
+    compose: { file: ../docker/webcam_docker/docker-compose.yml, env: { CAMERA_DEVICE: "{devnode}", STREAM_PORT: "{port}" } }
+  - name: cam_right
+    match: { connection_type: v4l2, vendor_id: "046d", product_id: "08e5", usb_port: "pci-0000:00:14.0-usb-0:1.5" }
+    compose: { file: ../docker/webcam_docker/docker-compose.yml, env: { CAMERA_DEVICE: "{devnode}", STREAM_PORT: "{port}" } }
+```
+
+The value changes if you move the camera, add a hub in between or use another computer.
+
+#### By custom udev rule
+
+A udev rule can name a camera by any property. The supervisor reads the `CAMHUB_NAME` property the rule sets.
+
+1. Find the properties of each camera:
+
+   ```bash
+   udevadm info -q property -n /dev/video0 | grep -E '^ID_(VENDOR_ID|MODEL_ID|SERIAL_SHORT|PATH|V4L_CAPABILITIES)='
+   ```
+
+2. Create `/etc/udev/rules.d/99-camhub-cameras.rules` (needs root). One rule per camera, each on a single line. The file number must be above 60, so that the `ID_*` properties already exist.
+
+   ```udev
+   # Matched by socket. Here ID_PATH is the video node's, so it ends with the interface (":1.0").
+   SUBSYSTEM=="video4linux", ENV{ID_V4L_CAPABILITIES}==":capture:", ENV{ID_VENDOR_ID}=="046d", ENV{ID_MODEL_ID}=="08e5", ENV{ID_PATH}=="pci-0000:00:14.0-usb-0:1.4:1.0", ENV{CAMHUB_NAME}="cam_left", SYMLINK+="cam_left"
+
+   # Matched by serial number (follows the camera to any socket).
+   SUBSYSTEM=="video4linux", ENV{ID_V4L_CAPABILITIES}==":capture:", ENV{ID_SERIAL_SHORT}=="007523022046", ENV{CAMHUB_NAME}="cam_right", SYMLINK+="cam_right"
+   ```
+
+   `==` tests a value, `=` and `+=` set one. A camera with several capture nodes matches the rule once per node; add `ENV{ID_PATH}` to pick one.
+
+3. Reload and apply, then check:
+
+   ```bash
+   sudo udevadm control --reload-rules
+   sudo udevadm trigger --subsystem-match=video4linux
+   ls -l /dev/cam_left
+   cargo run -- list          # shows udev_name=cam_left
+   ```
+
+4. Use the name in the config:
+
+   ```yaml
+   match: { connection_type: v4l2, udev_name: cam_left }
+   ```
+
+Restart the supervisor after changing rules or the config.
+
+Ready-made links also exist without any rule, in `/dev/v4l/by-id/` (model and serial) and `/dev/v4l/by-path/` (socket).
+
 ### Placeholders
 
 These can be used in `devices`, `ports`, `command` and `env` values:
