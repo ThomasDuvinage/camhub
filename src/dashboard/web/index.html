@@ -7,26 +7,49 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>camhub cameras</h1>
-<p id="error"></p>
-<p id="gpus"></p>
-<div class="scroll">
-<table>
-  <thead><tr><th>Rule</th><th>Camera</th><th>Container</th><th>State</th><th>Port</th><th>GPU</th><th>Health</th></tr></thead>
-  <tbody id="rows"></tbody>
-</table>
-</div>
+<header>
+  <div>
+    <h1>camhub</h1>
+    <p class="muted">Cameras and their containers</p>
+  </div>
+  <span id="live" class="badge">connecting…</span>
+</header>
 
-<section id="detail" hidden>
-  <h2 id="title"></h2>
-  <p id="usage"></p>
-  <p><button id="video" type="button" hidden>Show video</button> <span id="video-note"></span></p>
-  <img id="frame" alt="Camera stream" hidden>
-  <pre id="log"></pre>
-</section>
+<main>
+  <p id="error" role="alert" hidden></p>
 
-<h2>Supervisor log</h2>
-<pre id="supervisor"></pre>
+  <div class="stats">
+    <div class="stat"><span class="muted">Cameras</span><strong id="count">–</strong></div>
+    <div class="stat"><span class="muted">Healthy</span><strong id="healthy">–</strong></div>
+    <div class="stat"><span class="muted">Need attention</span><strong id="attention">–</strong></div>
+  </div>
+  <div id="gpus" class="stats"></div>
+
+  <section class="card">
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Camera</th><th>Container</th><th>State</th><th>Port</th><th>GPU</th><th>Health</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="detail" class="card pad" hidden>
+    <div class="bar">
+      <h2 id="title"></h2>
+      <button id="video" type="button" hidden>Show video</button>
+    </div>
+    <p id="usage" class="muted"></p>
+    <p id="video-note" class="muted"></p>
+    <img id="frame" alt="Camera stream" hidden>
+    <pre id="log" tabindex="0"></pre>
+  </section>
+
+  <details class="card pad" open>
+    <summary>Supervisor log</summary>
+    <pre id="supervisor" tabindex="0"></pre>
+  </details>
+</main>
 
 <script src="app.js"></script>
 </body>
