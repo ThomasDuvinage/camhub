@@ -73,7 +73,7 @@ def main() -> int:
             print(f"::error::{msg}")
         return 1
 
-    repo, branch, name = env["REGISTRY"], env.get("REGISTRY_BRANCH", "master"), entry["name"]
+    repo, branch, name = env["REGISTRY"], env.get("REGISTRY_BRANCH", "main"), entry["name"]
     if is_listed(repo, branch, name):
         summary = f"`{name}` is already listed. The registry opens the update pull request itself.\n"
     else:

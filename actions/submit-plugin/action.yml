@@ -16,7 +16,7 @@ inputs:
     default: ThomasDuvinage/camhub
   registry-branch:
     description: Branch that pull requests target.
-    default: master
+    default: main
 
 runs:
   using: composite
