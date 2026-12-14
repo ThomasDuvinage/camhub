@@ -313,20 +313,10 @@ It uses the host's network and Docker daemon, so a real `run` in it starts real 
 
 | Path | Role |
 | --- | --- |
-| `src/main.rs` | CLI (`run`, `list`) and wiring |
-| `src/lib.rs` | the modules below, as a library the dashboard uses |
-| `src/config.rs` | YAML model, matching rules, tests |
-| `src/device.rs` | udev device to `DeviceInfo` |
-| `src/monitor.rs` | initial scan and the udev event loop |
-| `src/runner.rs` | starts and stops containers, tracks what is running |
-| `src/docker/` | Docker Engine API calls (bollard) |
-| `src/naming.rs` | container and compose project names |
-| `src/logging.rs` | log file and terminal setup |
-| `dashboard/` | the `camhub-dashboard` program (`web/` holds its HTML, CSS and JavaScript) |
+| `src/` | the supervisor |
+| `dashboard/` | the web dashboard |
 | `config/` | camera rules |
-| `docker/supervisor/` | image and compose files to run the supervisor in a container |
-| `docker/webcam_docker/` | webcam streaming image |
-| `.devcontainer/` | development environment |
+| `docker/` | supervisor and webcam images, with their compose files |
 
 ## Known limitations
 
