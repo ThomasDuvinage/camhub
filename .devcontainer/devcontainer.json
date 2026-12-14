@@ -1,0 +1,21 @@
+{
+  "name": "camhub-supervisor",
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    // docker CLI + compose and buildx, talking to the host's daemon.
+    // "moby": false because Debian trixie has no moby packages.
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": { "moby": false }
+  },
+  // Host network: udev events are only delivered there.
+  "runArgs": ["--network=host"],
+  "mounts": ["source=/run/udev,target=/run/udev,type=bind,readonly"],
+  // Same path as on the host, so paths that compose hands to the daemon exist there.
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  // Keep container builds apart from the host's target/ directory.
+  "containerEnv": { "CARGO_TARGET_DIR": "/home/vscode/target" },
+  "remoteUser": "vscode",
+  "customizations": {
+    "vscode": { "extensions": ["rust-lang.rust-analyzer"] }
+  }
+}
