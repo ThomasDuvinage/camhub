@@ -4,12 +4,22 @@ use bollard::{
     Docker,
     errors::Error as BollardError,
     models::{ContainerCreateBody, DeviceMapping, HostConfig, PortBinding},
-    query_parameters::{CreateContainerOptionsBuilder, CreateImageOptionsBuilder, RemoveContainerOptionsBuilder},
+    query_parameters::{ListContainersOptionsBuilder, CreateContainerOptionsBuilder, CreateImageOptionsBuilder, RemoveContainerOptionsBuilder},
 };
 use futures_util::TryStreamExt;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::config::DockerRun;
+
+/// Put on every container we create, so leftovers of a killed run can be found.
+pub const MANAGED_LABEL: &str = "camhub.managed";
+
+/// What a previous run (killed before it could clean up) left behind.
+#[derive(Default)]
+pub struct Leftovers {
+    pub containers: Vec<String>,
+    pub compose_projects: BTreeSet<String>,
+}
 
 pub struct Engine {
     docker: Docker,
@@ -49,6 +59,7 @@ fn build_body(run: &DockerRun) -> Result<ContainerCreateBody> {
     Ok(ContainerCreateBody {
         image: Some(run.image.clone()),
         env: Some(run.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
+        labels: Some(HashMap::from([(MANAGED_LABEL.to_string(), "true".to_string())])),
         cmd: if run.command.is_empty() { None } else { Some(run.command.clone()) },
         exposed_ports: Some(exposed),
         host_config: Some(HostConfig {
@@ -99,6 +110,23 @@ impl Engine {
         self.docker.create_container(Some(opts), build_body(run)?).await.context("create container")?;
         self.docker.start_container(name, None).await.context("start container")?;
         Ok(())
+    }
+
+    /// Our labelled containers and compose projects named `camhub-*`.
+    pub async fn find_leftovers(&self) -> Result<Leftovers> {
+        let opts = ListContainersOptionsBuilder::new().all(true).build();
+        let mut found = Leftovers::default();
+        for c in self.docker.list_containers(Some(opts)).await.context("list containers")? {
+            let labels = c.labels.unwrap_or_default();
+            if labels.contains_key(MANAGED_LABEL) {
+                found.containers.extend(c.id);
+            } else if let Some(project) = labels.get("com.docker.compose.project") {
+                if project.starts_with("camhub-") {
+                    found.compose_projects.insert(project.clone());
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Force-remove; a missing container is not an error.

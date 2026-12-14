@@ -75,6 +75,26 @@ impl Runner {
         Ok(Runner { dry_run, engine: Engine::connect()?, active: HashMap::new(), nodes: HashMap::new(), claimed: HashSet::new(), ports: HashMap::new() })
     }
 
+    /// Remove containers/projects a previous run left behind (e.g. after SIGKILL).
+    pub async fn cleanup_leftovers(&self) -> Result<()> {
+        if self.dry_run {
+            tracing::info!("[dry-run] skipping cleanup of leftovers");
+            return Ok(());
+        }
+        let found = self.engine.find_leftovers().await?;
+        for id in &found.containers {
+            tracing::warn!("removing leftover container {id}");
+            self.engine.remove(id).await?;
+        }
+        for project in &found.compose_projects {
+            tracing::warn!("removing leftover compose project {project}");
+            if let Err(e) = self.exec(Command::new("docker").args(["compose", "-p", project, "down"])).await {
+                tracing::error!("{e:#}");
+            }
+        }
+        Ok(())
+    }
+
     /// First host port in range that we haven't handed out and that is free.
     fn alloc_port(&mut self, physical: &str) -> Result<u16> {
         let taken: HashSet<u16> = self.ports.values().copied().collect();
@@ -240,5 +260,56 @@ mod tests {
         };
         assert_eq!(expand("{port}:80 {devnode} {serial}", &entry, &dev, Some(8081)), "8081:80 /dev/x 42");
         assert_eq!(expand("{port}", &entry, &dev, None), "");
+    }
+
+    fn node(syspath: &str, physical: &str, conn: &str, serial: &str) -> DeviceInfo {
+        DeviceInfo {
+            syspath: syspath.into(),
+            physical: physical.into(),
+            devnode: Some("/dev/video0".into()),
+            connection_type: conn.into(),
+            vendor_id: "0c45".into(),
+            product_id: "6732".into(),
+            serial: serial.into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn unplug_stops_the_camera_once_and_frees_everything() {
+        let cfg = crate::config::Config::load(std::path::Path::new("config/cameras.yaml")).unwrap();
+        let webcam = &cfg.cameras[1]; // compose rule using {port}
+        let mut r = Runner::new(true).unwrap();
+
+        // Two video nodes of one USB webcam -> a single instance.
+        let a = node("/sys/usb/3-6/video0", "/sys/usb/3-6", "v4l2", "");
+        let b = node("/sys/usb/3-6/video2", "/sys/usb/3-6", "v4l2", "");
+        r.start(webcam, &a).await.unwrap();
+        r.start(webcam, &b).await.unwrap();
+        assert_eq!(r.active.len(), 1);
+        assert_eq!(r.ports.len(), 1);
+
+        // Unplug: nodes vanish one after the other.
+        r.stop(&a.syspath).await.unwrap();
+        assert!(r.active.is_empty() && r.ports.is_empty() && r.claimed.is_empty() && r.nodes.is_empty());
+        r.stop(&b.syspath).await.unwrap(); // second removal event: harmless
+
+        // Plugging it back in works again.
+        r.start(webcam, &a).await.unwrap();
+        assert_eq!(r.active.len(), 1);
+        r.stop_all().await;
+        assert!(r.active.is_empty());
+    }
+
+    #[tokio::test]
+    async fn child_nodes_do_not_match_a_second_rule() {
+        let cfg = crate::config::Config::load(std::path::Path::new("config/cameras.yaml")).unwrap();
+        let mut r = Runner::new(true).unwrap();
+        // The usb device is claimed by rule 0 ...
+        let usb = node("/sys/usb/4-1", "/sys/usb/4-1", "usb", "42");
+        r.start(&cfg.cameras[0], &usb).await.unwrap();
+        // ... so its video node must not start the generic webcam rule.
+        let v4l = node("/sys/usb/4-1/video6", "/sys/usb/4-1", "v4l2", "42");
+        r.start(&cfg.cameras[1], &v4l).await.unwrap();
+        assert_eq!(r.active.len(), 1);
     }
 }

@@ -13,6 +13,7 @@ use std::{
 };
 
 use config::Config;
+use tokio::signal::unix::{signal, SignalKind};
 use monitor::Event;
 use runner::Runner;
 
@@ -38,6 +39,9 @@ enum Command {
         /// Log level: error, warn, info, debug, trace (RUST_LOG overrides)
         #[arg(long, default_value = "info")]
         log_level: String,
+        /// Don't remove containers left behind by a previous run that was killed
+        #[arg(long)]
+        keep_leftovers: bool,
     },
     /// List connected cameras (handy to fill in the config)
     List,
@@ -57,18 +61,27 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Run { config, dry_run, log_file, log_level } => {
+        Command::Run { config, dry_run, log_file, log_level, keep_leftovers } => {
             let log_file = log_file.unwrap_or_else(logging::default_path);
             let _guard = logging::init(&log_file, &log_level)?;
             tracing::info!("logging to {}", log_file.display());
-            run(config, dry_run).await
+            run(config, dry_run, keep_leftovers).await
         }
     }
 }
 
-async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
+async fn run(config_path: PathBuf, dry_run: bool, keep_leftovers: bool) -> Result<()> {
     let cfg = Config::load(&config_path)?;
     let mut runner = Runner::new(dry_run)?;
+    if !keep_leftovers {
+        // A previous run killed with SIGKILL/crash can't have cleaned up.
+        if let Err(e) = runner.cleanup_leftovers().await {
+            tracing::error!("cleanup of leftovers failed: {e:#}");
+        }
+    }
+
+    let mut sigterm = signal(SignalKind::terminate())?;
+    let mut sighup = signal(SignalKind::hangup())?; // terminal closed
 
     // udev is polled on a dedicated thread and feeds events into a channel.
     let stop = Arc::new(AtomicBool::new(false));
@@ -81,7 +94,9 @@ async fn run(config_path: PathBuf, dry_run: bool) -> Result<()> {
     tracing::info!("watching cameras ({} rules), Ctrl-C to quit", cfg.cameras.len());
     loop {
         tokio::select! {
-            _ = tokio::signal::ctrl_c() => break,
+            _ = tokio::signal::ctrl_c() => { tracing::info!("SIGINT received"); break }
+            _ = sigterm.recv() => { tracing::info!("SIGTERM received"); break }
+            _ = sighup.recv() => { tracing::info!("SIGHUP received"); break }
             ev = rx.recv() => match ev {
                 Some(ev) => handle(&cfg, &mut runner, ev).await,
                 None => break, // watcher thread ended (error)
