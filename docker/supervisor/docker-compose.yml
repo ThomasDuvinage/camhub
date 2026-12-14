@@ -19,6 +19,34 @@ services:
       # Same layout as the repository, so relative compose paths still resolve.
       - ../../config:/app/config:ro
       - ../../docker:/app/docker:ro
+      # The log, shared with the dashboard.
+      - logs:/var/log/camhub
+    environment:
+      CAMHUB_LOG_FILE: /var/log/camhub/supervisor.log
     # On stop, the camera containers are torn down first; 10 s is not enough.
     stop_grace_period: 60s
     restart: unless-stopped
+
+  # Read-only web page on http://localhost:7878 (DASHBOARD_PORT picks another).
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: docker/supervisor/Dockerfile
+    image: ghcr.io/thomasduvinage/camhub-supervisor:latest
+    entrypoint: ["camhub-dashboard"]
+    command: ["--config", "config/cameras.yaml", "--port", "${DASHBOARD_PORT:-7878}"]
+    # It only listens on localhost, so it needs the host's network to be reached.
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /run/udev:/run/udev:ro
+      - ../../config:/app/config:ro
+      - logs:/var/log/camhub:ro
+    environment:
+      CAMHUB_LOG_FILE: /var/log/camhub/supervisor.log
+    # Forwards the stop signal; without it, stopping takes 10 s.
+    init: true
+    restart: unless-stopped
+
+volumes:
+  logs:

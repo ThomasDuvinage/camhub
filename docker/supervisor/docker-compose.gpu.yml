@@ -1,0 +1,14 @@
+# Adds the GPU figures to the dashboard. Needs the NVIDIA Container Toolkit:
+#   docker compose -f docker/supervisor/docker-compose.yml \\
+#                  -f docker/supervisor/docker-compose.gpu.yml up -d
+services:
+  dashboard:
+    # To match GPU processes, which the driver lists by host PID, to containers.
+    pid: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]

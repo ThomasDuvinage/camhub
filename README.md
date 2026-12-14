@@ -40,7 +40,7 @@ Use `list` to find the `vendor_id`, `product_id` and `serial` values for your co
 
 ## Dashboard
 
-The dashboard is a separate program in [dashboard/](dashboard/). `cargo run -p camhub-dashboard` serves a page on <http://localhost:7878> (add `-- --port 9000` for another port) that lists each connected camera with the container it got, what looks wrong, the container's logs, CPU and memory, and the supervisor's log. It shows the machine's CPU load and each container's (where 100 % is one core). For a running camera that streams like [the webcam image](docker/webcam_docker/stream_server.py) (JPEG frames over a WebSocket on its published port), it can show the video. With an NVIDIA driver it also shows the GPUs and each camera's GPU memory (and load, where the driver reports it), and flags a container that was given a GPU but is not using it. That needs the dashboard to run on the host, not in the supervisor's container. Run it next to the supervisor, with the same `--config` (and `--log-file`, if you changed it).
+The dashboard is a separate program in [dashboard/](dashboard/). `cargo run -p camhub-dashboard` serves a page on <http://localhost:7878> (add `-- --port 9000` for another port) that lists each connected camera with the container it got, what looks wrong, the container's logs, CPU and memory, and the supervisor's log. It shows the machine's CPU load and each container's (where 100 % is one core). For a running camera that streams like [the webcam image](docker/webcam_docker/stream_server.py) (JPEG frames over a WebSocket on its published port), it can show the video. With an NVIDIA driver it also shows the GPUs and each camera's GPU memory (and load, where the driver reports it), and flags a container that was given a GPU but is not using it. To run it in Docker instead, see [Running in a container](#running-in-a-container). Run it next to the supervisor, with the same `--config` (and `--log-file`, if you changed it).
 
 It cannot start, stop or change anything, but it has no password, so it only listens on localhost. To reach it from another computer, use an SSH tunnel: `ssh -L 7878:localhost:7878 <host>`. For video, forward the camera ports as well (another `-L` for each).
 
@@ -64,12 +64,14 @@ The supervisor can run in a container itself, so the host only needs Docker (no 
 ```bash
 docker compose -f docker/supervisor/docker-compose.yml up -d               # pull (or build) and start
 docker compose -f docker/supervisor/docker-compose.yml up -d --build       # build from source and start
-docker compose -f docker/supervisor/docker-compose.yml logs -f             # follow the log
-docker compose -f docker/supervisor/docker-compose.yml stop                # stop it and the camera containers
+docker compose -f docker/supervisor/docker-compose.yml logs -f             # follow the logs
+docker compose -f docker/supervisor/docker-compose.yml stop                # stop both, and the camera containers
 docker compose -f docker/supervisor/docker-compose.yml run --rm supervisor list
 ```
 
-What [the compose file](docker/supervisor/docker-compose.yml) sets up, and why:
+This also starts the [dashboard](#dashboard) on <http://localhost:7878>; put `DASHBOARD_PORT=9000` before the command to use another port, or add `supervisor` after `up -d` to leave the dashboard out. For its GPU figures, add the [GPU file](docker/supervisor/docker-compose.gpu.yml) with a second `-f`. If they don't appear, see `no-cgroups` under [Configuration](#configuration); the dashboard then needs `privileged: true`.
+
+What [the compose file](docker/supervisor/docker-compose.yml) sets up for the supervisor, and why:
 
 | Setting                         | Needed for                                                  |
 | ------------------------------- | ----------------------------------------------------------- |
