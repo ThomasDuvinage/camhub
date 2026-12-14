@@ -1,0 +1,24 @@
+# Must not start with "camhub-": at startup the supervisor removes every compose
+# project with that prefix, which would include itself.
+name: supervisor
+
+services:
+  supervisor:
+    build:
+      context: ../..
+      dockerfile: docker/supervisor/Dockerfile
+    image: camhub/supervisor:latest
+    # udev events are only delivered in the host's network namespace. It also
+    # makes the free-port check for {port} look at the host's ports.
+    network_mode: host
+    volumes:
+      # Camera containers are started on the host's Docker daemon.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # udev database: vendor, serial, capabilities, CAMHUB_NAME, ...
+      - /run/udev:/run/udev:ro
+      # Same layout as the repository, so relative compose paths still resolve.
+      - ../../config:/app/config:ro
+      - ../../docker:/app/docker:ro
+    # On stop, the camera containers are torn down first; 10 s is not enough.
+    stop_grace_period: 60s
+    restart: unless-stopped

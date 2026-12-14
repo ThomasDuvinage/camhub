@@ -1,0 +1,23 @@
+# Build context is the repository root, see docker-compose.yml.
+FROM rust:1-trixie AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libudev-dev \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY src src
+RUN cargo build --release --locked
+
+FROM debian:trixie-slim
+# The docker CLI and its plugins are only needed for `compose:` rules.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libudev1 \
+        docker-cli \
+        docker-compose \
+        docker-buildx \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/camhub-supervisor /usr/local/bin/
+WORKDIR /app
+ENTRYPOINT ["camhub-supervisor"]
+CMD ["run", "--config", "config/cameras.yaml"]
