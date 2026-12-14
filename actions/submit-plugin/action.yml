@@ -1,0 +1,36 @@
+name: List a camera in the CamHub registry
+description: >-
+  After a release, write a one-click "open pull request" link to the job summary.
+  Needs no token.
+author: CamHub
+
+inputs:
+  image:
+    description: The pushed image pinned by digest, registry/name@sha256:...
+    required: true
+  path:
+    description: Camera directory, the one that contains manifest.yaml.
+    default: "."
+  registry:
+    description: Repository that holds the registry, owner/name.
+    default: ThomasDuvinage/camhub-rust
+  registry-branch:
+    description: Branch that pull requests target.
+    default: master
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: python -m pip install --quiet pyyaml jsonschema
+    - name: Build registry link
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        CAMERA_PATH: ${{ inputs.path }}
+        REGISTRY: ${{ inputs.registry }}
+        REGISTRY_BRANCH: ${{ inputs.registry-branch }}
+      run: python "${{ github.action_path }}/../../registry/scripts/submit.py"

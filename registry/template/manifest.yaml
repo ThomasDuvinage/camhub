@@ -1,0 +1,26 @@
+name: my_camera                 # rename: lowercase letters, digits and underscores
+version: 0.1.0                  # must match the release tag (v0.1.0)
+description: One sentence describing the camera this repository supports.
+author: Your Name
+repository: https://github.com/your-name/camhub-my-camera
+license: MIT
+
+# Which devices this container handles. Quote every value.
+connection_type: usb            # v4l2 | usb
+supported_ids:
+  - ["0000", "0000"]            # replace with your camera's USB vendor / product ID
+
+runtime_type: docker
+docker_image: ghcr.io/your-name/camhub-my-camera:0.1.0
+docker_port: 8080
+
+# What the container needs from the host. Users and reviewers see this list.
+requires_devices:
+  - /dev/video0
+requires_network: false
+requires_privileged: false
+# requires_ipc_host: true
+# requires_gpu: all
+# volumes: ["/dev:/dev"]
+# env:
+#   CAMERA_SERIAL: "{serial}"
