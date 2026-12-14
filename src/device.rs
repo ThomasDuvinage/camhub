@@ -23,14 +23,16 @@ fn prop(dev: &Device, key: &str) -> Option<String> {
 impl DeviceInfo {
     /// Convert a udev device; returns None for devices that aren't cameras
     /// (e.g. USB hubs, V4L2 metadata nodes).
-    pub fn from_udev(dev: &Device) -> Option<DeviceInfo> {
+    pub fn from_udev(dev: &Device, removal: bool) -> Option<DeviceInfo> {
         let subsystem = dev.subsystem()?.to_string_lossy().into_owned();
         let connection_type = match subsystem.as_str() {
             "usb" if dev.devtype().is_some_and(|t| t == "usb_device") => "usb",
             "video4linux" => {
                 // Only the capture node of a webcam (not its metadata node).
+                // On removal don't filter: the property may be gone, and the
+                // runner ignores nodes it never started anything for.
                 let caps = prop(dev, "ID_V4L_CAPABILITIES").unwrap_or_default();
-                if !caps.contains(":capture:") {
+                if !removal && !caps.contains(":capture:") {
                     return None;
                 }
                 "v4l2"

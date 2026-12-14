@@ -20,7 +20,7 @@ pub fn enumerate() -> Result<Vec<DeviceInfo>> {
     en.match_subsystem("video4linux")?;
     Ok(en
         .scan_devices()?
-        .filter_map(|d| DeviceInfo::from_udev(&d))
+        .filter_map(|d| DeviceInfo::from_udev(&d, false))
         .collect())
 }
 
@@ -61,7 +61,8 @@ pub fn watch(stop: &AtomicBool, tx: UnboundedSender<Event>) -> Result<()> {
             continue;
         }
         for ev in socket.iter() {
-            let Some(info) = DeviceInfo::from_udev(&ev.device()) else { continue };
+            let removal = ev.event_type() == EventType::Remove;
+            let Some(info) = DeviceInfo::from_udev(&ev.device(), removal) else { continue };
             match ev.event_type() {
                 EventType::Add => on_event(Event::Added(info)),
                 EventType::Remove => on_event(Event::Removed(info)),
