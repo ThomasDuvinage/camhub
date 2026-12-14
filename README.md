@@ -34,7 +34,14 @@ Use `list` to find the `vendor_id`, `product_id` and `serial` values for your co
 
 ## Developing in a dev container
 
-[.devcontainer/](.devcontainer/devcontainer.json) has the Rust toolchain, `libudev-dev` and the Docker CLI, so the `cargo` commands above work without installing anything else on the host. Open the folder with VS Code ("Reopen in Container") or run `devpod up .`.
+[.devcontainer/](.devcontainer/devcontainer.json) has the Rust toolchain, `libudev-dev` and the Docker CLI, so the `cargo` commands above work without installing anything else on the host. VS Code is not needed. From the repository root:
+
+```bash
+devpod up . --ide none                                                  # build and start, without opening an editor
+docker exec -it -u vscode -w "$PWD" "$(docker ps -qf volume="$PWD")" bash   # shell inside it
+```
+
+`ssh <workspace name>.devpod` works too, but fails at setup if DevPod's `GPG_AGENT_FORWARDING` option is on and forwarding doesn't work on your machine. VS Code users can use "Reopen in Container" instead.
 
 It uses the host's network, udev database and Docker daemon, so a real `run` in it starts real containers on the host. The repository is mounted at the same path as on the host, and builds go to `/home/vscode/target`.
 
