@@ -8,7 +8,10 @@ A small Rust daemon that watches for cameras being plugged in or out and starts 
 2. For each event it looks for the first rule in the config that matches the device.
 3. Plug-in: it creates and starts a container through the Docker Engine API (`docker:` rules, pulling the image if missing), or runs `docker compose up -d` (`compose:` rules).
    Unplug: it force-removes the container, or runs `docker compose down`.
-4. On Ctrl-C it stops everything it started.
+4. Containers only live as long as both the camera and the supervisor do:
+   - unplug: that camera's container is stopped and removed;
+   - Ctrl-C, `kill` (SIGTERM) or closing the terminal (SIGHUP): everything it started is stopped and removed;
+   - crash or `kill -9` (nothing can clean up): the next `run` removes the leftovers, found through the `camhub.managed` container label and the `camhub-*` compose project names. Use `--keep-leftovers` to skip this.
 
 Each container or compose project is named `camhub-<rule name>-<serial or short hash>`, so several identical cameras get separate containers.
 
@@ -107,4 +110,4 @@ For `compose` rules, `env` is set as environment variables on the `docker compos
 - Linux only, since it relies on udev.
 - `compose:` rules still shell out to `docker compose`, because Compose is not part of the Docker Engine API.
 - One container per physical USB device, even if it exposes several video nodes; `{devnode}` is the first node seen.
-- Running containers are tracked in memory only. If the supervisor is killed with SIGKILL, its containers keep running.
+- After SIGKILL or a crash, containers keep running until the supervisor is started again (or you remove them yourself). Don't run two supervisors at once: the second one removes the first one's containers.
