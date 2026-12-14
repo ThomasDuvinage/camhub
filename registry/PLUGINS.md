@@ -6,4 +6,4 @@ To list your camera, see the [README](README.md).
 
 | Camera | Description | Hardware | Permissions | Source |
 | --- | --- | --- | --- | --- |
-
+| `realsense_d415` | Intel RealSense D415 depth camera, published as ROS 2 topics from a Docker container. | - | **privileged**, host network, host IPC, `/dev/bus/usb`, volume `/dev:/dev` | [ThomasDuvinage/camhub-realsense-d415](https://github.com/ThomasDuvinage/camhub-realsense-d415/tree/v0.1.1) @ `v0.1.1` |

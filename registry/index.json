@@ -1,1 +1,39 @@
-[]
+[
+  {
+    "name": "realsense_d415",
+    "description": "Intel RealSense D415 depth camera, published as ROS 2 topics from a Docker container.",
+    "author": "Thomas Duvinage",
+    "repository": "https://github.com/ThomasDuvinage/camhub-realsense-d415",
+    "ref": "v0.1.1",
+    "image": "ghcr.io/thomasduvinage/camhub-realsense-d415@sha256:610e9a19cb1273fb29641fca433e9bfe7ccedd296187c0fb26430a043f04e776",
+    "manifest": {
+      "name": "realsense_d415",
+      "version": "0.1.1",
+      "description": "Intel RealSense D415 depth camera, published as ROS 2 topics from a Docker container.",
+      "author": "Thomas Duvinage",
+      "repository": "https://github.com/ThomasDuvinage/camhub-realsense-d415",
+      "connection_type": "usb",
+      "supported_ids": [
+        [
+          "8086",
+          "0ad3"
+        ]
+      ],
+      "runtime_type": "docker",
+      "docker_image": "ghcr.io/thomasduvinage/camhub-realsense-d415:0.1.1",
+      "requires_devices": [
+        "/dev/bus/usb"
+      ],
+      "requires_network": true,
+      "requires_privileged": true,
+      "requires_ipc_host": true,
+      "volumes": [
+        "/dev:/dev"
+      ],
+      "env": {
+        "ROS_DOMAIN_ID": "0",
+        "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp"
+      }
+    }
+  }
+]
