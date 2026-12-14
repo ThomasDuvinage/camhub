@@ -47,7 +47,7 @@ Containers only live as long as both the camera and the supervisor do:
 | The supervisor gets Ctrl-C, `kill` (SIGTERM) or its terminal closes (SIGHUP) | Everything it started is stopped and removed |
 | The supervisor crashes or gets `kill -9` | Containers keep running; the next `run` removes them (skip this with `--keep-leftovers`) |
 
-Each container or compose project is named `camhub-<rule name>-<serial or short hash>`, so several identical cameras get separate containers. Leftovers are found through the `camhub.managed` container label and the `camhub-` project name prefix.
+Several identical cameras each get their own container, named `camhub-<rule name>-<serial or short hash>`.
 
 ## Configuration
 
@@ -160,7 +160,7 @@ A udev rule can name a camera by any property. The supervisor reads the `CAMHUB_
    SUBSYSTEM=="video4linux", ENV{ID_V4L_CAPABILITIES}==":capture:", ENV{ID_SERIAL_SHORT}=="007523022046", ENV{CAMHUB_NAME}="cam_right", SYMLINK+="cam_right"
    ```
 
-   `==` tests a value, `=` and `+=` set one. A camera with several capture nodes matches the rule once per node; add `ENV{ID_PATH}` to pick one.
+   A camera with several capture nodes matches the rule once per node; add `ENV{ID_PATH}` to pick one.
 
 3. Reload and apply, then check:
 
@@ -237,26 +237,9 @@ docker compose -f docker/supervisor/docker-compose.yml -f docker/supervisor/dock
 - Relative bind mounts (`./data:/data`) in a camera's compose file don't work: the path is resolved inside the supervisor container but looked up on the host. Use absolute host paths or named volumes.
 - Don't give the supervisor a compose project name starting with `camhub-`, or it removes itself as a leftover at startup.
 
-<details>
-<summary>What the compose file sets up for the supervisor, and why</summary>
-
-| Setting                         | Needed for                                                  |
-| ------------------------------- | ----------------------------------------------------------- |
-| `network_mode: host`            | receiving udev events; finding free host ports for `{port}` |
-| `/run/udev` (read-only)         | device properties such as serial and capture capability     |
-| `/var/run/docker.sock`          | starting and stopping containers                            |
-| `config/`, `docker/` (read-only) | the config and the compose files it refers to              |
-| `stop_grace_period: 60s`        | time to remove the camera containers on stop                |
-
-It needs neither `privileged` nor `/dev`: the supervisor passes device paths to Docker but never opens a camera.
-
-</details>
-
 ### Images
 
-[CI](.github/workflows/ci.yml) publishes `camhub-supervisor` and `camhub-webcam-stream` to `ghcr.io/thomasduvinage/` (amd64 and arm64): `latest` from the default branch, `X.Y.Z` from `vX.Y.Z` tags. The RealSense image is released from [camhub-realsense-d415](https://github.com/ThomasDuvinage/camhub-realsense-d415).
-
-A missing image is pulled when its camera is plugged in; `compose:` rules build it if the pull fails.
+[CI](.github/workflows/ci.yml) publishes `camhub-supervisor` and `camhub-webcam-stream` to `ghcr.io/thomasduvinage/` for amd64 and arm64. The RealSense image comes from [camhub-realsense-d415](https://github.com/ThomasDuvinage/camhub-realsense-d415).
 
 ## Running with Cargo
 
@@ -278,17 +261,12 @@ With Docker only, `list` is `docker compose -f docker/supervisor/docker-compose.
 
 ## Logs
 
-`run` prints its log to the terminal and appends it, as plain text, to `/tmp/camhub-supervisor.log` (the system temp dir). In Docker, use `logs -f` (see [Running in Docker](#running-in-docker)).
+`run` prints its log to the terminal and appends it to `/tmp/camhub-supervisor.log`. In Docker, use [`logs -f`](#running-in-docker).
 
 ```bash
-tail -f /tmp/camhub-supervisor.log                          # follow it
-cargo run -- run --log-file ~/camhub.log                    # custom path (parent dirs are created)
-CAMHUB_LOG_FILE=/var/log/camhub.log cargo run -- run        # same, via environment
-cargo run -- run --log-level debug                          # more detail
-RUST_LOG=camhub_supervisor=trace cargo run -- run           # RUST_LOG overrides --log-level
+cargo run -- run --log-file ~/camhub.log     # another file (or set CAMHUB_LOG_FILE)
+cargo run -- run --log-level debug           # more detail
 ```
-
-Each line is `<UTC timestamp> <LEVEL> <module>: <message>`. At `info` you get plug/unplug events, matched rules, the docker commands run and errors; docker's output is logged as it arrives, so an image build shows its progress, and a silent command is reported as still running every 15 s.
 
 ## Troubleshooting
 
@@ -327,9 +305,9 @@ devpod up . --ide none                                                  # build 
 docker exec -it -u vscode -w "$PWD" "$(docker ps -qf volume="$PWD")" bash   # shell inside it
 ```
 
-`ssh <workspace name>.devpod` works too, but fails at setup if DevPod's `GPG_AGENT_FORWARDING` option is on and forwarding doesn't work on your machine; VS Code connects through the same entry. To fix it, run `devpod context set-options -o GPG_AGENT_FORWARDING=false`, then `devpod up` again to rewrite the entry. VS Code users can use "Reopen in Container" instead.
+VS Code users can use "Reopen in Container" instead.
 
-It uses the host's network, udev database and Docker daemon, so a real `run` in it starts real containers on the host. The repository is mounted at the same path as on the host, and builds go to `/home/vscode/target`.
+It uses the host's network and Docker daemon, so a real `run` in it starts real containers on the host.
 
 ### Layout
 
