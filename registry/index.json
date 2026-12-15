@@ -35,5 +35,38 @@
         "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp"
       }
     }
+  },
+  {
+    "name": "webcam",
+    "description": "Any V4L2 webcam, streamed over WebSocket.",
+    "author": "Thomas Duvinage",
+    "repository": "https://github.com/ThomasDuvinage/camhub",
+    "ref": "163a80e173083ed43fd5b71e3f62b538299b630a",
+    "image": "ghcr.io/thomasduvinage/camhub-webcam-stream@sha256:311f93cfac397a12ca3a32d063e0a0d3cc814a7b82b94c0b82ade2add8f799b5",
+    "license": "BSD-2-Clause",
+    "manifest_path": "docker/webcam_docker/manifest.yaml",
+    "manifest": {
+      "name": "webcam",
+      "version": "0.1.0",
+      "description": "Any V4L2 webcam, streamed over WebSocket.",
+      "author": "Thomas Duvinage",
+      "repository": "https://github.com/ThomasDuvinage/camhub",
+      "license": "BSD-2-Clause",
+      "connection_type": "v4l2",
+      "supported_ids": [
+        [
+          "*",
+          "*"
+        ]
+      ],
+      "runtime_type": "docker",
+      "docker_image": "ghcr.io/thomasduvinage/camhub-webcam-stream:latest",
+      "docker_port": 8080,
+      "requires_privileged": true,
+      "env": {
+        "CAMERA_DEVICE": "{devnode}",
+        "STREAM_PORT": "8080"
+      }
+    }
   }
 ]
