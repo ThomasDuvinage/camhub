@@ -1,0 +1,7 @@
+name: azure_kinect
+description: Microsoft Azure Kinect depth camera, published as ROS 2 topics from a
+  Docker container.
+author: Thomas Duvinage
+repository: https://github.com/isri-aist/azure-kinect-container
+ref: v0.1.0
+image: ghcr.io/isri-aist/azure-kinect-container@sha256:160c94a078a4b58b0f04cd4c35225dbb464dc65ea91177050d38329594678100
