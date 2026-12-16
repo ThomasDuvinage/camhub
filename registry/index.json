@@ -1,5 +1,42 @@
 [
   {
+    "name": "azure_kinect",
+    "description": "Microsoft Azure Kinect depth camera, published as ROS 2 topics from a Docker container.",
+    "author": "Thomas Duvinage",
+    "repository": "https://github.com/isri-aist/azure-kinect-container",
+    "ref": "v0.1.0",
+    "image": "ghcr.io/isri-aist/azure-kinect-container@sha256:160c94a078a4b58b0f04cd4c35225dbb464dc65ea91177050d38329594678100",
+    "manifest": {
+      "name": "azure_kinect",
+      "version": "0.1.0",
+      "description": "Microsoft Azure Kinect depth camera, published as ROS 2 topics from a Docker container.",
+      "author": "Thomas Duvinage",
+      "repository": "https://github.com/isri-aist/azure-kinect-container",
+      "connection_type": "usb",
+      "supported_ids": [
+        [
+          "045e",
+          "097c"
+        ]
+      ],
+      "runtime_type": "docker",
+      "docker_image": "ghcr.io/isri-aist/azure-kinect-container:humble",
+      "requires_devices": [
+        "/dev/bus/usb"
+      ],
+      "requires_network": true,
+      "requires_privileged": true,
+      "requires_ipc_host": true,
+      "volumes": [
+        "/dev:/dev"
+      ],
+      "env": {
+        "ROS_DOMAIN_ID": "10",
+        "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp"
+      }
+    }
+  },
+  {
     "name": "realsense_d415",
     "description": "Intel RealSense D415 depth camera, published as ROS 2 topics from a Docker container.",
     "author": "Thomas Duvinage",
