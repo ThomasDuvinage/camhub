@@ -4,6 +4,10 @@
 
 <p align="center"><em>Plug in a camera, get a container.</em></p>
 
+<p align="center">
+  <img src="docs/how-it-works.svg" alt="A camera on a robot end effector and a USB webcam are plugged in; the supervisor starts one container per camera and the video shows up in the dashboard" width="900">
+</p>
+
 camhub-supervisor is a small Rust daemon for Linux. It starts a Docker container when you plug in a camera and removes it when you unplug it. A YAML file says which container each camera gets, and a web dashboard shows what is running.
 
 **Contents:** [Quick start](#quick-start) · [How it works](#how-it-works) · [Configuration](#configuration) · [Dashboard](#dashboard) · [Running in Docker](#running-in-docker) · [Running with Cargo](#running-with-cargo) · [Logs](#logs) · [Troubleshooting](#troubleshooting) · [Development](#development)

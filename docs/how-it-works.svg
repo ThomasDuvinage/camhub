@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="t d">
+  <title id="t">How camhub-supervisor works</title>
+  <desc id="d">A camera on a robot end effector and a USB webcam are plugged into a Linux host. The supervisor sees the udev event, matches a rule, starts a Docker container, and the video appears in the dashboard. Unplugging removes the container.</desc>
+
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb03a"/>
+      <stop offset=".5" stop-color="#ff5a36"/>
+      <stop offset="1" stop-color="#c2247a"/>
+    </linearGradient>
+    <linearGradient id="depth" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3b1f8f"/>
+      <stop offset=".35" stop-color="#1fa3c9"/>
+      <stop offset=".65" stop-color="#3ddc97"/>
+      <stop offset="1" stop-color="#ffd24a"/>
+    </linearGradient>
+    <linearGradient id="room" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#27345a"/>
+      <stop offset="1" stop-color="#141a30"/>
+    </linearGradient>
+    <linearGradient id="cone" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffb03a" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ffb03a" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip1"><rect x="722" y="106" width="206" height="120" rx="8"/></clipPath>
+    <clipPath id="clip2"><rect x="722" y="246" width="206" height="120" rx="8"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fafbff"/><stop offset="1" stop-color="#eef1fa"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#2a3a7a" flood-opacity=".10"/></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <style>
+    text { font-family: Inter, Ubuntu, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, Consolas, monospace; }
+    .h  { font-size: 11px; letter-spacing: .14em; fill: #6b7186; font-weight: 600; }
+    .t  { font-size: 13px; fill: #1c2033; }
+    .m  { font-size: 11.5px; fill: #6b7186; }
+    .panel { fill: #ffffff; stroke: #e3e6f0; stroke-width: 1.5; filter: url(#shadow); }
+    .link  { stroke: #b9c0d8; stroke-linecap: round; fill: none; }
+    .cable { stroke: #d6dbea; stroke-width: 3; fill: none; stroke-linecap: round; }
+    .flow  { stroke: url(#g); stroke-width: 3; fill: none; stroke-linecap: round;
+             stroke-dasharray: 5 11; opacity: 0; }
+    .stream{ stroke: #3ddc97; stroke-width: 2.5; fill: none; stroke-linecap: round;
+             stroke-dasharray: 4 9; opacity: 0; }
+
+    /* one 16 s loop drives the whole story */
+    .a1  { animation: dash 1s linear infinite, on1 16s infinite; }
+    .a2  { animation: dash 1s linear infinite, on2 16s infinite; }
+    .s1  { animation: dash .8s linear infinite, st1 16s infinite; }
+    .s2  { animation: dash .8s linear infinite, st2 16s infinite; }
+    .dot1{ animation: dot1 16s infinite; fill: #22c58b; opacity: 0; }
+    .dot2{ animation: dot2 16s infinite; fill: #3ddc97; opacity: 0; }
+    .log1{ animation: log1 16s infinite; opacity: 0; }
+    .log2{ animation: log2 16s infinite; opacity: 0; }
+    .rule1{ animation: rule1 16s infinite; opacity: 0; }
+    .rule2{ animation: rule2 16s infinite; opacity: 0; }
+    .box1{ animation: box1 16s infinite; opacity: 0; transform-origin: 495px 300px; }
+    .box2{ animation: box2 16s infinite; opacity: 0; transform-origin: 495px 370px; }
+    .live1{ animation: st1 16s infinite; opacity: 0; }
+    .live2{ animation: st2 16s infinite; opacity: 0; }
+    .view1{ animation: view1 16s infinite; opacity: 0; }
+    .ping { animation: ping 16s infinite; opacity: 0; transform-origin: 495px 150px; }
+
+    .shoulder { animation: sh 6s ease-in-out infinite alternate; transform-origin: 120px 290px; }
+    .elbow    { animation: el 6s ease-in-out infinite alternate; transform-origin: 185px 200px; }
+
+    .scan  { animation: scan 2.4s linear infinite; }
+    .blob  { animation: blob 3.2s ease-in-out infinite alternate; }
+    .blob2 { animation: blob2 2.6s ease-in-out infinite alternate; }
+    .rec   { animation: blink 1.2s ease-in-out infinite; }
+
+    .c0 { animation: c0 16s infinite; }
+    .c1 { animation: c1 16s infinite; opacity: 0; }
+    .c2 { animation: c2 16s infinite; opacity: 0; }
+    .c3 { animation: c3 16s infinite; opacity: 0; }
+    .c4 { animation: c4 16s infinite; opacity: 0; }
+    .c5 { animation: c5 16s infinite; opacity: 0; }
+    .bar { animation: bar 16s linear infinite; transform-origin: 40px 0; transform: scaleX(0); }
+
+    @keyframes dash { to { stroke-dashoffset: -16; } }
+    @keyframes blink{ 50% { opacity: .25; } }
+
+    @keyframes on1  { 0%,9%{opacity:0} 11%,93%{opacity:1} 96%,100%{opacity:0} }
+    @keyframes on2  { 0%,50%{opacity:0} 52%,79%{opacity:1} 82%,100%{opacity:0} }
+    @keyframes st1  { 0%,33%{opacity:0} 36%,93%{opacity:1} 96%,100%{opacity:0} }
+    @keyframes st2  { 0%,66%{opacity:0} 69%,79%{opacity:1} 82%,100%{opacity:0} }
+    @keyframes dot1 { 0%,9%{opacity:0} 11%,93%{opacity:1} 96%,100%{opacity:0} }
+    @keyframes dot2 { 0%,50%{opacity:0} 52%,79%{opacity:1} 82%,100%{opacity:0} }
+    @keyframes log1 { 0%,12%{opacity:0;transform:translateX(-8px)} 15%,93%{opacity:1;transform:none} 96%,100%{opacity:0} }
+    @keyframes log2 { 0%,53%{opacity:0;transform:translateX(-8px)} 56%,79%{opacity:1;transform:none} 82%,100%{opacity:0} }
+    @keyframes rule1{ 0%,20%{opacity:0} 23%,93%{opacity:1} 96%,100%{opacity:0} }
+    @keyframes rule2{ 0%,58%{opacity:0} 61%,79%{opacity:1} 82%,100%{opacity:0} }
+    @keyframes box1 { 0%,27%{opacity:0;transform:scale(.6)} 31%{opacity:1;transform:scale(1.04)} 33%,93%{opacity:1;transform:scale(1)} 96%,100%{opacity:0;transform:scale(.6)} }
+    @keyframes box2 { 0%,63%{opacity:0;transform:scale(.6)} 67%{opacity:1;transform:scale(1.04)} 69%,79%{opacity:1;transform:scale(1)} 82%,100%{opacity:0;transform:scale(.6)} }
+    @keyframes view1{ 0%,9%{opacity:0} 12%,93%{opacity:1} 96%,100%{opacity:0} }
+    @keyframes ping { 0%,10%{opacity:0;transform:scale(.2)} 11%{opacity:.9;transform:scale(.2)} 18%,100%{opacity:0;transform:scale(1.5)} }
+
+    @keyframes sh { from { transform: rotate(-7deg); } to { transform: rotate(5deg); } }
+    @keyframes el { from { transform: rotate(5deg); }  to { transform: rotate(-9deg); } }
+    @keyframes scan { from { transform: translateY(-10px); } to { transform: translateY(130px); } }
+    @keyframes blob { from { transform: translate(-30px, 6px); } to { transform: translate(34px, -8px); } }
+    @keyframes blob2{ from { transform: translate(24px, 0); } to { transform: translate(-28px, 10px); } }
+
+    @keyframes c0 { 0%,7%{opacity:1} 9%,100%{opacity:0} }
+    @keyframes c1 { 0%,8%{opacity:0} 10%,17%{opacity:1} 19%,100%{opacity:0} }
+    @keyframes c2 { 0%,18%{opacity:0} 20%,27%{opacity:1} 29%,100%{opacity:0} }
+    @keyframes c3 { 0%,28%{opacity:0} 30%,48%{opacity:1} 50%,100%{opacity:0} }
+    @keyframes c4 { 0%,49%{opacity:0} 51%,77%{opacity:1} 79%,100%{opacity:0} }
+    @keyframes c5 { 0%,78%{opacity:0} 80%,93%{opacity:1} 95%,100%{opacity:0} }
+    @keyframes bar{ from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .c0 { opacity: 1; } }
+  </style>
+
+  <!-- background -->
+  <rect width="960" height="470" rx="24" fill="url(#bg)"/>
+  <circle cx="880" cy="20" r="190" fill="url(#g)" opacity=".07"/>
+  <circle cx="60" cy="470" r="170" fill="#3b82f6" opacity=".035"/>
+
+  <!-- column headers -->
+  <text class="h" x="40" y="42">CAMERAS</text>
+  <text class="h" x="360" y="42">LINUX HOST</text>
+  <text class="h" x="710" y="42">DASHBOARD</text>
+
+  <!-- ========== LEFT: robot arm with camera on the end effector ========== -->
+  <rect x="78" y="298" width="84" height="14" rx="6" fill="#cfd5e8"/>
+  <rect x="96" y="288" width="48" height="12" rx="5" fill="#aab2cc"/>
+
+  <!-- upper arm (rotates at shoulder) -->
+  <g class="shoulder">
+    <line class="link" x1="120" y1="290" x2="185" y2="200" stroke-width="15"/>
+    <line class="cable" x1="124" y1="286" x2="189" y2="196" stroke-width="2"/>
+    <line class="flow a1" x1="124" y1="286" x2="189" y2="196" stroke-width="2"/>
+    <!-- forearm (rotates at elbow) -->
+    <g class="elbow">
+      <line class="link" x1="185" y1="200" x2="256" y2="168" stroke-width="12"/>
+      <line class="cable" x1="189" y1="196" x2="258" y2="166" stroke-width="2"/>
+      <line class="flow a1" x1="189" y1="196" x2="258" y2="166" stroke-width="2"/>
+      <circle cx="185" cy="200" r="9" fill="#e4e8f4" stroke="#aab2cc" stroke-width="2"/>
+      <!-- end effector: flange + gripper fingers -->
+      <circle cx="260" cy="167" r="9" fill="#e4e8f4" stroke="#aab2cc" stroke-width="2"/>
+      <path d="M268 160 l20 -6 M268 174 l20 6" class="link" stroke-width="5"/>
+      <!-- RealSense-style camera bar -->
+      <g transform="translate(262 136)">
+        <rect x="-2" y="0" width="58" height="22" rx="8" fill="#1e2338" stroke="#4a5280" stroke-width="1.5"/>
+        <rect x="4" y="9" width="46" height="4" rx="2" fill="#1b2038"/>
+        <circle cx="14" cy="11" r="5" fill="#0a0c15" stroke="#ff5a36" stroke-width="1.5"/>
+        <circle cx="28" cy="11" r="4" fill="#0a0c15" stroke="#4a5280"/>
+        <circle cx="42" cy="11" r="5" fill="#0a0c15" stroke="#ff5a36" stroke-width="1.5"/>
+        <circle class="dot1" cx="50" cy="4" r="2.2" filter="url(#glow)"/>
+      </g>
+    </g>
+  </g>
+  <circle cx="120" cy="290" r="11" fill="#e4e8f4" stroke="#aab2cc" stroke-width="2"/>
+
+  <text class="t" x="40" y="86" font-weight="600">Robot end effector</text>
+  <text class="m mono" x="40" y="104">Intel RealSense D415 · USB</text>
+
+  <!-- webcam on a desk -->
+  <line x1="40" y1="418" x2="170" y2="418" stroke="#cfd5e8" stroke-width="3" stroke-linecap="round"/>
+  <rect x="86" y="396" width="18" height="22" rx="4" fill="#cfd5e8"/>
+  <rect x="70" y="412" width="50" height="6" rx="3" fill="#aab2cc"/>
+  <circle cx="95" cy="380" r="22" fill="#1e2338" stroke="#4a5280" stroke-width="2"/>
+  <circle cx="95" cy="380" r="13" fill="#0a0c15" stroke="#ff5a36" stroke-width="2"/>
+  <circle cx="95" cy="380" r="5" fill="#27345a"/>
+  <circle class="dot2" cx="116" cy="364" r="2.6" filter="url(#glow)"/>
+  <text class="t" x="40" y="332" font-weight="600">USB webcam</text>
+  <text class="m mono" x="40" y="348">any V4L2 device</text>
+
+  <!-- cables to the host -->
+  <path class="cable" d="M140 305 C 230 330, 290 140, 360 140"/>
+  <path class="flow a1" d="M140 305 C 230 330, 290 140, 360 140"/>
+  <path class="cable" d="M117 384 C 230 384, 280 300, 360 300"/>
+  <path class="flow a2" d="M117 384 C 230 384, 280 300, 360 300"/>
+
+  <!-- ========== MIDDLE: host ========== -->
+  <rect class="panel" x="360" y="56" width="270" height="372" rx="16"/>
+
+  <!-- supervisor -->
+  <rect x="376" y="70" width="238" height="158" rx="12" fill="#f5f6fb" stroke="#e3e6f0"/>
+  <circle cx="394" cy="90" r="6" fill="url(#g)"/>
+  <text class="t" x="408" y="94" font-weight="600">camhub-supervisor</text>
+  <text class="m" x="552" y="94">Rust</text>
+  <circle class="ping" cx="495" cy="150" r="60" fill="none" stroke="#ffb03a" stroke-width="2"/>
+
+  <text class="h" x="392" y="118" style="font-size:9.5px">UDEV EVENTS</text>
+  <g class="log1"><text class="m mono" x="392" y="136"><tspan fill="#3ddc97">+</tspan> add usb 8086:0ad3</text></g>
+  <g class="log2"><text class="m mono" x="392" y="154"><tspan fill="#3ddc97">+</tspan> add v4l2 /dev/video0</text></g>
+
+  <text class="h" x="392" y="178" style="font-size:9.5px">CAMERAS.YAML</text>
+  <g class="rule1"><rect x="386" y="184" width="218" height="17" rx="5" fill="#ff5a36" fill-opacity=".18" stroke="#ff5a36" stroke-opacity=".7"/></g>
+  <g class="rule2"><rect x="386" y="204" width="218" height="17" rx="5" fill="#ffb03a" fill-opacity=".16" stroke="#ffb03a" stroke-opacity=".7"/></g>
+  <text class="m mono" x="392" y="196.5" style="fill:#1c2033">realsense_d415</text>
+  <text class="m mono" x="500" y="196.5" style="fill:#1c2033">→ docker</text>
+  <text class="m mono" x="392" y="216.5" style="fill:#1c2033">webcam  <tspan style="fill:#858b98">(any v4l2)</tspan></text>
+  <text class="m mono" x="530" y="216.5" style="fill:#1c2033">→ docker</text>
+
+  <!-- docker -->
+  <text class="h" x="378" y="254">DOCKER</text>
+  <rect x="376" y="262" width="238" height="1" fill="#cfd5e8"/>
+  <g class="box1">
+    <rect x="376" y="270" width="238" height="58" rx="10" fill="#fff6f2" stroke="#ff5a36" stroke-opacity=".8" stroke-width="1.5"/>
+    <g transform="translate(390 287)" fill="none" stroke="#ff5a36" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M12 0 L24 6 V19 L12 25 L0 19 V6 Z"/><path d="M0 6 L12 12 L24 6 M12 12 V25"/>
+    </g>
+    <text class="t mono" x="428" y="296" style="font-size:12px">camhub-realsense_d415</text>
+    <text class="m mono" x="428" y="313" style="font-size:10.5px">:8080 · running</text>
+    <circle class="rec" cx="598" cy="299" r="4" fill="#3ddc97"/>
+  </g>
+  <g class="box2">
+    <rect x="376" y="340" width="238" height="58" rx="10" fill="#fff9ee" stroke="#ffb03a" stroke-opacity=".8" stroke-width="1.5"/>
+    <g transform="translate(390 357)" fill="none" stroke="#ffb03a" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M12 0 L24 6 V19 L12 25 L0 19 V6 Z"/><path d="M0 6 L12 12 L24 6 M12 12 V25"/>
+    </g>
+    <text class="t mono" x="428" y="366" style="font-size:12px">camhub-webcam-3f9a</text>
+    <text class="m mono" x="428" y="383" style="font-size:10.5px">:8081 · running</text>
+    <circle class="rec" cx="598" cy="369" r="4" fill="#3ddc97"/>
+  </g>
+
+  <!-- streams host -> dashboard -->
+  <path class="stream s1" d="M614 299 C 670 299, 670 166, 722 166"/>
+  <path class="stream s2" d="M614 369 C 670 369, 670 306, 722 306"/>
+
+  <!-- ========== RIGHT: dashboard ========== -->
+  <rect class="panel" x="710" y="56" width="230" height="372" rx="16"/>
+  <path d="M710 72 a16 16 0 0 1 16 -16 h198 a16 16 0 0 1 16 16 v22 h-230 z" fill="#f0f2f9"/>
+  <circle cx="728" cy="75" r="3.5" fill="#ff5a36"/><circle cx="741" cy="75" r="3.5" fill="#ffb03a"/><circle cx="754" cy="75" r="3.5" fill="#3ddc97"/>
+  <text class="m mono" x="780" y="79" style="font-size:10.5px">localhost:7878</text>
+
+  <!-- tile 1 -->
+  <rect x="722" y="106" width="206" height="120" rx="8" fill="#f5f6fb" stroke="#e3e6f0"/>
+  <text class="m" x="825" y="170" text-anchor="middle">no signal</text>
+  <g class="live1">
+    <g clip-path="url(#clip1)">
+      <rect x="722" y="106" width="206" height="120" fill="url(#depth)"/>
+      <g class="blob"><ellipse cx="825" cy="170" rx="46" ry="34" fill="#0f1220" opacity=".55"/></g>
+      <g class="blob2"><ellipse cx="800" cy="190" rx="22" ry="16" fill="#ffd24a" opacity=".55"/></g>
+      <g class="scan"><rect x="722" y="106" width="206" height="3" fill="#fff" opacity=".45"/></g>
+    </g>
+    <rect x="730" y="114" width="64" height="16" rx="8" fill="#0f1220" fill-opacity=".7"/>
+    <circle class="rec" cx="741" cy="122" r="3.5" fill="#ff5a36"/>
+    <text class="m mono" x="750" y="126" style="font-size:10px;fill:#e8eaf2">depth</text>
+  </g>
+  <text class="m mono" x="722" y="242" style="font-size:10.5px">realsense_d415</text>
+
+  <!-- tile 2 -->
+  <rect x="722" y="246" width="206" height="120" rx="8" fill="#f5f6fb" stroke="#e3e6f0"/>
+  <text class="m" x="825" y="310" text-anchor="middle">no signal</text>
+  <g class="live2">
+    <g clip-path="url(#clip2)">
+      <rect x="722" y="246" width="206" height="120" fill="url(#room)"/>
+      <rect x="722" y="336" width="206" height="30" fill="#0f1220" opacity=".5"/>
+      <circle cx="880" cy="272" r="9" fill="#ffb03a" opacity=".85"/>
+      <g class="blob2"><circle cx="825" cy="318" r="18" fill="#e8eaf2" opacity=".85"/><rect x="805" y="334" width="40" height="40" rx="14" fill="#e8eaf2" opacity=".75"/></g>
+      <g class="scan"><rect x="722" y="246" width="206" height="2" fill="#fff" opacity=".25"/></g>
+    </g>
+    <rect x="730" y="254" width="62" height="16" rx="8" fill="#0f1220" fill-opacity=".7"/>
+    <circle class="rec" cx="741" cy="262" r="3.5" fill="#ff5a36"/>
+    <text class="m mono" x="750" y="266" style="font-size:10px;fill:#e8eaf2">live</text>
+  </g>
+  <text class="m mono" x="722" y="382" style="font-size:10.5px">webcam</text>
+  <rect x="722" y="392" width="206" height="22" rx="6" fill="#f5f6fb" stroke="#e3e6f0"/>
+  <text class="m" x="825" y="407" text-anchor="middle" style="font-size:10.5px">one tile per camera</text>
+
+  <!-- ========== caption ========== -->
+  <g transform="translate(40 452)">
+    <g class="c0"><text class="t" y="0" font-weight="600">Plug in a camera, <tspan fill="#ff7a3a">get a container.</tspan></text></g>
+    <g class="c1"><text class="t" y="0"><tspan fill="#ff7a3a" font-weight="700">1</tspan>  A camera is plugged in. udev tells the supervisor.</text></g>
+    <g class="c2"><text class="t" y="0"><tspan fill="#ff7a3a" font-weight="700">2</tspan>  The first matching rule in cameras.yaml wins.</text></g>
+    <g class="c3"><text class="t" y="0"><tspan fill="#ff7a3a" font-weight="700">3</tspan>  Its container starts and streams to the dashboard.</text></g>
+    <g class="c4"><text class="t" y="0"><tspan fill="#ff7a3a" font-weight="700">4</tspan>  A second camera gets a second container of its own.</text></g>
+    <g class="c5"><text class="t" y="0"><tspan fill="#ff7a3a" font-weight="700">5</tspan>  Unplug a camera and its container is removed.</text></g>
+  </g>
+  <rect x="760" y="446" width="180" height="3" rx="1.5" fill="#cfd5e8"/>
+  <g transform="translate(760 446)"><rect class="bar" x="0" y="0" width="180" height="3" rx="1.5" fill="url(#g)" style="transform-origin:0 0"/></g>
+</svg>
